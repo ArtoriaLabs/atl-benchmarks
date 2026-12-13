@@ -1,0 +1,124 @@
+"""Compare native builds on a common synthetic project and real ATL compiler sources."""
+import argparse
+import re
+import secrets
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+from allocations import compiler_totals
+from measure import EXE, ROOT, ordered, run, save
+
+
+def generate(work, language, files, functions):
+    folder = work / language
+    folder.mkdir()
+    atl = language == "atl"
+    if atl:
+        (folder / "atl.mod").write_text("module sample\n")
+    else:
+        (folder / "go.mod").write_text("module sample\n\ngo 1.24\n")
+    source = ROOT / "targeted" / "compiler" / language / ("step.atl" if atl else "helpers_step.go")
+    step = source.read_text().removeprefix("package main\n").strip()
+    prefix = "" if atl else "package main\n\n"
+    body = ""
+    for n in range(files):
+        chunk = prefix
+        calls = ""
+        if atl:
+            prefix_main = f"from sample.unit{n} import group{n}\n"
+            body += prefix_main
+        for i in range(n * functions, (n + 1) * functions):
+            chunk += step.replace("mix(", f"mix{i}(").replace("12345", str(i * 997 + 1)) + "\n\n"
+            calls += f"    x = mix{i}(x)\n"
+        chunk += f"func group{n}(x uint64) uint64 {{\n{calls}    return x\n}}\n"
+        (folder / f"unit{n}.{language}").write_text(chunk)
+    steps = "".join(f"    x = group{n}(x)\n" for n in range(files))
+    return prefix + body + "\nfunc main() {\n    x := uint64(SEED)\n" + steps + "    println(x)\n}\n"
+
+
+def synthetic(args, work, rows):
+    # Fresh main on every pass invalidates the application package in both caches.
+    templates = {lang: generate(work, lang, args.files, args.functions) for lang in ("go", "atl")}
+    seed = secrets.randbelow(1 << 29)
+    for mode in ("release", "debug"):
+        for i in range(args.samples + 1):
+            expected = None
+            for lang in ordered(["atl", "go"], i):
+                folder = work / lang
+                main = folder / ("main." + lang)
+                main.write_text(templates[lang].replace("SEED", str(seed + i)))
+                out = folder / ("program" + EXE)
+                if lang == "go":
+                    flags = ["-gcflags=-N -l"] if mode == "debug" else []
+                    command = ["go", "build", *flags, "-o", out, "."]
+                else:
+                    command = [args.atl, "build", "-" + mode, "-cache", work / "cache", "-o", out, "."]
+                key = f"project.{mode}.{lang}"
+                _, fresh = run(*command, cwd=folder)
+                _, cached = run(*command, cwd=folder)
+                value = int(run(out, cwd=folder)[0])
+                if expected is not None and value != expected:
+                    raise ValueError(f"output mismatch for seed {seed + i}")
+                expected = value
+                if i:
+                    rows[key + ".changed_ms"].append(fresh)
+                    rows[key + ".cached_ms"].append(cached)
+                    rows[key + ".bytes"].append(out.stat().st_size)
+
+
+def self_compile(args, work, rows):
+    fixture = args.fixture or args.src
+    tools = [("current", args.atl, args.src)]
+    if args.baseline:
+        tools.insert(0, ("baseline", args.baseline, fixture))
+    for mode in ("release", "debug"):
+        for i in range(args.samples + 1):
+            for name, tool, _ in ordered(tools, i):
+                key = f"self.{mode}.{name}"
+                obj = work / (name + ".o")
+                log, elapsed = run(
+                    tool, "obj", "-" + mode, "-timings", fixture / "compiler", obj, fixture / "stdlib"
+                )
+                if not i:
+                    continue
+                rows[key + ".wall_ms"].append(elapsed)
+                for line in log.splitlines():
+                    phase = re.fullmatch(r"(.+?)\s+(\d+) us", line)
+                    if phase:
+                        rows[key + "." + phase[1] + "_ms"].append(int(phase[2]) / 1000)
+    if not args.skip_meter:
+        for name, tool, src in tools:
+            requests, size = compiler_totals(tool, src, fixture, work / name)
+            rows[f"self.{name}.requests"].append(requests)
+            rows[f"self.{name}.requested_bytes"].append(size)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--atl", required=True, type=lambda x: Path(x).resolve())
+    parser.add_argument("--src", default=ROOT.parent / "src", type=lambda x: Path(x).resolve())
+    parser.add_argument("--baseline", type=lambda x: Path(x).resolve(), help="older tool built from --fixture")
+    parser.add_argument("--fixture", type=lambda x: Path(x).resolve(), help="pinned src tree for self-compilation")
+    parser.add_argument("--samples", type=int, default=9)
+    parser.add_argument("--files", type=int, default=32)
+    parser.add_argument("--functions", type=int, default=64)
+    parser.add_argument("--skip-meter", action="store_true")
+    parser.add_argument("--only", choices=["self", "project"])
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if args.baseline and not args.fixture:
+        parser.error("--baseline needs --fixture")
+    rows = defaultdict(list)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
+        work = Path(scratch)
+        if args.only != "project":
+            self_compile(args, work, rows)
+        if args.only != "self":
+            synthetic(args, work, rows)
+    save(args.out, rows, args.samples)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,175 @@
+#ifdef GROUPED
+from std.collections.maps.grouped import GroupedMap as Table
+#else
+from std.collections.map import Map as Table
+#endif
+from std.collections.string_table import StringTable
+from bench.common.support.meter import record
+
+func construct<K>(keys K[], reserve int64) Result<int64> {
+    table := Table<K, int64>.new(reserve)?
+    defer table.destroy()
+    for i, key in keys {
+        table[key]? = i
+    }
+    return table.len()
+}
+
+func build<K>(keys K[], repeat, reserve int64) Result<int64> {
+    var total int64
+    for pass in int64(0)..repeat {
+        total = total.wrap_add(construct<K>(keys, reserve)?)
+    }
+    return total
+}
+
+func probe<K>(label string, keys, other K[], builds, scans int64) Result {
+    n := keys.len
+    count := n.wrap_mul(scans)
+    inserts := n.wrap_mul(builds)
+    start := os.monotonic_ns()
+    filled := build<K>(keys, builds, n)?
+    record(label, "reserved", inserts, filled, start)
+    start = os.monotonic_ns()
+    grown := build<K>(keys, builds, 0)?
+    record(label, "grow", inserts, grown, start)
+
+    table := Table<K, int64>.new(n)?
+    defer table.destroy()
+    for i, key in keys {
+        table[key]? = i
+    }
+    var sum int64
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for key in keys {
+            sum = sum.wrap_add(table[key]?)
+        }
+    }
+    record(label, "hit", count, sum, start)
+
+    var absent int64
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for key in other {
+            if table.find(key)? == null {
+                absent = absent.wrap_add(1)
+            }
+        }
+    }
+    record(label, "miss", count, absent, start)
+
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for i, key in keys {
+            table[key]? = i.wrap_add(pass)
+        }
+    }
+    record(label, "update", count, table.len(), start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for value in table {
+            sum = sum.wrap_add(value)
+        }
+    }
+    record(label, "iterate", count, sum, start)
+
+    var removed int64
+    start = os.monotonic_ns()
+    for pass in int64(0)..builds {
+        for i, key in keys {
+            if table.remove(key)? {
+                removed = removed.wrap_add(1)
+            }
+            table[key]? = i
+        }
+    }
+    record(label, "churn", inserts, removed, start)
+
+    if n >= 8 {
+        for i in (n >> 3)..n {
+            assert(table.remove(keys[i]?)?)
+        }
+        sum = 0
+        start = os.monotonic_ns()
+        for pass in int64(0)..scans {
+            for value in table {
+                sum = sum.wrap_add(value)
+            }
+        }
+        record(label, "sparse", (n >> 3).wrap_mul(scans), sum, start)
+    }
+}
+
+// Fixed shuffle for repeatable key distributions. Misses differ by one.
+func ids(n, builds, scans int64) Result {
+    keys := List<int64>.new(n)?
+    defer keys.destroy()
+    other := List<int64>.new(n)?
+    defer other.destroy()
+    var state uint64 = 125692
+    for i in int64(0)..n {
+        keys.append_reserved(i.wrap_mul(32771))?
+        state = state.wrap_mul(6364136223846793005).wrap_add(1)
+        j := int64((state >> 32) % uint64(i + 1))
+        temp := keys[j]?
+        keys[j]? = keys[i]?
+        keys[i]? = temp
+    }
+    for key in keys {
+        other.append_reserved(key.wrap_add(1))?
+    }
+    probe<int64>(f"id{n}", keys.view(), other.view(), builds, scans)?
+}
+
+func intern(names string[]) Result<int64> {
+    pool := StringTable<int64>.new()?
+    defer pool.destroy()
+    var sum int64
+    for i, key in names {
+        sum = sum.wrap_add(pool.intern(key, i)?)
+    }
+    return sum
+}
+
+func strings(n, builds, scans int64) Result {
+    names := List<@owned string>.new(n)?
+    defer names.destroy()
+    other := List<@owned string>.new(n)?
+    defer other.destroy()
+    for i in int64(0)..n {
+        names.append_reserved(f"src/compiler/parser/{i}/syntax/tree.atl")?
+        other.append_reserved(f"src/compiler/parser/{i}/syntax/tree.txt")?
+    }
+    probe<string>("text", names.view(), other.view(), builds, scans)?
+
+    start := os.monotonic_ns()
+    var sum int64
+    for pass in int64(0)..builds {
+        sum = sum.wrap_add(intern(names.view())?)
+    }
+    record("intern", "grow", n.wrap_mul(builds), sum, start)
+    index := StringTable<int64>.new()?
+    defer index.destroy()
+    for i, key in names {
+        _ = index.intern(key, i)?
+    }
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for key in names {
+            sum = sum.wrap_add(index.find(key)?)
+        }
+    }
+    record("intern", "hit", n.wrap_mul(scans), sum, start)
+}
+
+func main() Result {
+    ids(4, 4096, 65536)?
+    ids(384, 128, 1024)?
+    ids(24576, 4, 16)?
+    ids(196608, 1, 4)?
+    strings(12288, 4, 16)?
+}

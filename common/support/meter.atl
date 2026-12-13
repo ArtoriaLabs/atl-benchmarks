@@ -1,0 +1,6 @@
+// Read the counter before formatting. The allocation pass links the same
+// object against a counting runtime instead of the ordinary clock.
+func record(label, task string, operations, checksum, start int64) {
+    elapsed := os.monotonic_ns().wrap_sub(start)
+    println(f"{label}.{task}", operations, checksum, elapsed)
+}

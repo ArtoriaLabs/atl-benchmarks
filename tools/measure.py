@@ -1,0 +1,40 @@
+"""Common command runner. Every measured program is a fresh process."""
+import json
+import os
+import platform
+import subprocess
+import time
+from pathlib import Path
+from statistics import median
+
+ROOT = Path(__file__).resolve().parents[1]
+EXE = ".exe" if os.name == "nt" else ""
+ENV = dict(os.environ, GOENV="off", GOWORK="off", GOTOOLCHAIN="local", GOFLAGS="-buildvcs=false")
+
+
+def run(*command, cwd=None):
+    start = time.perf_counter_ns()
+    child = subprocess.run(
+        command, cwd=cwd, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    ms = (time.perf_counter_ns() - start) / 1e6
+    if child.returncode:
+        raise SystemExit(f"{' '.join(map(str, command))}\n{child.stdout}")
+    return child.stdout.strip(), ms
+
+
+def ordered(items, repetition):
+    return items if repetition % 2 == 0 else reversed(items)
+
+
+def save(path, rows, samples):
+    result = {
+        "host": platform.platform(),
+        "go": run("go", "version")[0],
+        "samples": samples,
+        "medians": {key: round(median(series), 4) for key, series in rows.items()},
+        "raw": rows,
+    }
+    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
+    for key, value in result["medians"].items():
+        print(key, value)

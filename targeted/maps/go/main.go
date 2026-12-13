@@ -1,0 +1,9 @@
+package main
+
+func main() {
+	ids(4, 4096, 65536)
+	ids(384, 128, 1024)
+	ids(24576, 4, 16)
+	ids(196608, 1, 4)
+	textKeys(12288, 4, 16)
+}
