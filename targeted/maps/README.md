@@ -26,10 +26,10 @@ At 24,576 IDs both ATL indices are 75% full. At 28,672 GroupedMap reaches
 a key and inserts a different one, cycling through the set. Go checks
 presence before deletion.
 
-Lookups, updates and scans allocated zero. Reserving 24,576 IDs cost
-26.7 / 25.3 / 24.1 B/key on Windows and 26.7 / 25.3 / 24.1 on Linux. Replacement cost
-0.0 / 10.0 / 6.0 B/op on Windows and 0.0 / 10.0 / 6.0 on Linux. GroupedMap rebuilds
-its index when too many slots are marked deleted.
+Lookups, updates and scans allocated zero. On both Windows and Linux,
+reserving 24,576 IDs cost 26.7 / 25.3 / 24.1 B/key. Replacement cost
+0.0 / 10.0 / 6.0 B/op. GroupedMap rebuilds its index when too many slots
+are marked deleted.
 
 ## Compiler string interning
 

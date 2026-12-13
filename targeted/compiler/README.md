@@ -4,21 +4,21 @@
 
 Both versions compile the compiler and standard library sources from
 `286ee9b` to a native object without using the build cache. Medians of nine
-measured builds, **286ee9b → v0.0.2**. Wall time includes launch and output.
+measured builds, **286ee9b → 72edce6**. Wall time includes launch and output.
 The allocation pass rebuilds each compiler with a counting runtime.
 
 | Metric | Windows | Linux |
 | --- | ---: | ---: |
-| Release wall, ms | 133.6 → 120.8 | 410.6 → 339.2 |
-| Debug wall, ms | 137.2 → 124.1 | 408.5 → 350.4 |
-| Release load + parse, ms | 41.2 → 36.9 | 105.4 → 80.9 |
-| Release resolve, ms | 7.3 → 2.6 | 26.8 → 12.3 |
-| Release analysis + AMD64, ms | 58.2 → 56.9 | 214.6 → 191.4 |
-| Release encode, ms | 8.3 → 6.9 | 36.7 → 29.3 |
+| Release wall, ms | 128.0 → 107.5 | 386.5 → 324.1 |
+| Debug wall, ms | 129.2 → 110.2 | 386.8 → 344.6 |
+| Release load + parse, ms | 40.7 → 34.3 | 101.5 → 80.4 |
+| Release resolve, ms | 6.7 → 2.6 | 27.8 → 12.9 |
+| Release analysis + AMD64, ms | 54.2 → 47.5 | 208.5 → 177.7 |
+| Release encode, ms | 8.4 → 6.9 | 34.7 → 27.5 |
 | Heap requests | 12,795 → 2,962 | 12,696 → 2,921 |
 | Requested MiB | 105.6 → 71.1 | 105.3 → 70.5 |
 
-The macOS compiler under Darling took 133.2 / 12.4 / 205.6 / 28.7 ms for the same four
+The macOS compiler under Darling took 178.3 / 14.1 / 231.1 / 31.2 ms for the same four
 release phases. It made 2,911 requests totaling 70.5 MiB. Shell startup is excluded.
 
 ## Build an application
@@ -31,10 +31,10 @@ Go debug uses `-gcflags="-N -l"`. Nine samples at 32 files, seven at 512.
 
 | Files × functions per file | Windows changed | Linux changed | Windows cached | Linux cached | Windows repeat | Linux repeat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 32 × 64 · release | 68.1 / 1037.0 | 172.9 / 3092.0 | 51.3 / 179.0 | 7.1 / 191.5 | 11.0 / 175.9 | 6.3 / 149.4 |
-| 32 × 64 · debug | 60.5 / 799.3 | 165.8 / 1945.6 | 46.7 / 163.8 | 6.9 / 152.3 | 12.5 / 164.3 | 7.3 / 189.2 |
-| 512 × 4 · release | 86.7 / 1069.8 | 193.4 / 3457.1 | 52.1 / 257.0 | 13.3 / 283.2 | 24.6 / 249.2 | 11.5 / 343.4 |
-| 512 × 4 · debug | 92.1 / 945.2 | 189.7 / 2196.1 | 54.2 / 260.6 | 12.8 / 255.1 | 26.7 / 246.2 | 12.4 / 233.5 |
+| 32 × 64 · release | 65.6 / 1124.7 | 151.6 / 2595.2 | 44.5 / 226.3 | 5.6 / 127.2 | 12.6 / 175.7 | 6.8 / 132.5 |
+| 32 × 64 · debug | 72.1 / 1175.3 | 155.5 / 1764.0 | 60.6 / 249.4 | 5.9 / 138.3 | 13.4 / 171.5 | 6.3 / 137.6 |
+| 512 × 4 · release | 97.0 / 1258.4 | 177.2 / 3151.6 | 51.0 / 338.6 | 11.0 / 253.0 | 24.4 / 277.7 | 14.1 / 276.3 |
+| 512 × 4 · debug | 103.1 / 1370.8 | 183.5 / 2213.3 | 67.8 / 369.4 | 12.8 / 265.3 | 32.7 / 277.7 | 12.2 / 252.4 |
 
 On Windows, reading the just-written cached executable accounted for most
 of the first-hit delay. Release sizes for 32 files were 192 / 2,046 KiB on
@@ -49,10 +49,10 @@ Heap totals cover the full object build.
 
 | Source | Windows | Linux | Darling | Windows requests | Windows MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Plain | 17.84 | 52.81 | 96.67 | 2,366 | 43.76 |
-| File constant | 19.68 | 60.79 | 106.21 | 2,384 | 44.23 |
-| Entry constant | 21.44 | 57.19 | 101.69 | 2,384 | 44.23 |
-| Function-like | 19.16 | 58.73 | 100.33 | 2,386 | 43.98 |
+| Plain | 16.47 | 51.33 | 99.20 | 2,366 | 43.76 |
+| File constant | 17.59 | 63.23 | 99.82 | 2,384 | 44.23 |
+| Entry constant | 17.55 | 54.75 | 98.13 | 2,384 | 44.23 |
+| Function-like | 17.80 | 57.77 | 90.91 | 2,386 | 43.98 |
 
 ## Run
 

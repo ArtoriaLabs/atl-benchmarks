@@ -79,6 +79,15 @@ benchmark harness and exclude the linked runtime.
 | 1,024 membership | 1607 → 1909 | 5468 → 6194 | 79016 → 13579 | 94616 → 14912 |
 | 1,024 lookup | 1822 → 2184 | 4741 → 6009 | 79314 → 17935 | 94984 → 19368 |
 
+For the two long-key tables, **v0.0.2 → fc3e98b** avoids redecoding
+unescaped text and collecting the long keys twice. Median compile µs
+over 31 native runs and nine under Darling. Object sizes stayed the same.
+
+| 1,024 keys | Windows | Linux | Darling |
+| --- | ---: | ---: | ---: |
+| Membership | 1,943 → 1,726 | 7,668 → 5,851 | 6,156 → 5,917 |
+| Checked lookup | 2,054 → 1,669 | 6,357 → 6,029 | 6,232 → 5,832 |
+
 ```sh
 python -B atl-benchmarks/tools/collection.py frozen --atl .local-build/toolchain/atl --samples 13 --out .local-build/perf/frozen.json
 python -B atl-benchmarks/tools/dispatch.py --atl .local-build/toolchain/atl --samples 11 --out .local-build/perf/dispatch.json
