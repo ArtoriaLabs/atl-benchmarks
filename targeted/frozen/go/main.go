@@ -100,4 +100,5 @@ func main() {
 		"tokenz",
 	}, false)
 	sharedPrefix()
+	numbers()
 }

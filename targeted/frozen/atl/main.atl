@@ -1,4 +1,5 @@
 from bench.common.support.meter import record
+from bench.targeted.frozen.atl.numbers import numbers
 from std.collections.map import Map
 
 const commands := {
@@ -111,6 +112,7 @@ func main() Result {
     probe("miss", unrelated.keys(), false)?
     probe("near", near.keys(), false)?
     shared_prefix()?
+    numbers(batch, passes)?
 }
 
 const passes int64 = 32
