@@ -39,18 +39,23 @@ def build(args, work, target):
     tools = {"current": args.atl}
     if args.baseline:
         tools["baseline"] = args.baseline
-    tools.update(dict.fromkeys(VARIANTS[args.topic], args.atl))
     for name, tool in tools.items():
-        flags = ["-D", name.upper()] if name in VARIANTS[args.topic] else []
-        commands = []
-        for suffix, mode in (("", []), ("-mem", ["-mem"])):
-            binary = work / (name + suffix + EXE)
-            target.run(
-                tool, "bench", "-c", "-cache", work / "cache", *flags, *mode, "-o", binary, entry
-            )
-            commands.append([binary, "-raw"])
-        programs[name] = commands
+        for variant in ["", *VARIANTS[args.topic]]:
+            label = name
+            if variant:
+                label = variant if name == "current" else f"{variant}_baseline"
+            programs[label] = build_atl(tool, variant, entry, work / label, work / "cache", target)
     return programs
+
+
+def build_atl(tool, variant, entry, path, cache, target):
+    flags = ["-D", variant.upper()] if variant else []
+    commands = []
+    for suffix, mode in (("", []), ("-mem", ["-mem"])):
+        binary = path.with_name(path.name + suffix + EXE)
+        target.run(tool, "bench", "-c", "-cache", cache, *flags, *mode, "-o", binary, entry)
+        commands.append([binary, "-raw"])
+    return commands
 
 
 def measure(programs, samples, target):
@@ -76,7 +81,7 @@ def measure(programs, samples, target):
                     case = f"{label}.{name}."
                     if counting:
                         calls, size = values[-2:]
-                        if (calls or size) and name not in ("go", "baseline") and allocation_free(label, name):
+                        if (calls or size) and name != "go" and not name.endswith("baseline") and allocation_free(label, name):
                             raise ValueError(f"{label}.{name} should not allocate, got {calls} requests, {size} B")
                         rows[case + "allocs"].append(calls)
                         rows[case + "bytes_per_op"].append(size / operations)

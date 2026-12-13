@@ -1,7 +1,7 @@
 # Typed packets
 
 AMD64 medians from nine alternating samples after warmup. ± is median
-absolute deviation. ATL `b72c02c` → `1298937`. Go 1.27.4 on Windows and
+absolute deviation. ATL `b72c02c` → `9787d73`. Go 1.27.4 on Windows and
 1.27.1 on Linux, with `GOEXPERIMENT=jsonv2` for the v2 rows.
 
 ## One packet
@@ -12,16 +12,16 @@ Checksums cover the decoded data and encoded lengths (124, 44 and 103 bytes).
 
 | Codec | Windows ns/op | Linux ns/op | Calls / bytes per op |
 | --- | ---: | ---: | ---: |
-| JSON decode | 1,959 → 1,249 ± 20 | 7,667 → 4,475 ± 85 | 3 / 105 |
-| JSON encode | 1,157 → 753 ± 8 | 3,710 → 2,631 ± 128 | 1 / 128 |
-| Protobuf decode | 699 → 677 ± 6 | 2,498 → 2,411 ± 92 | 3 / 105 |
-| Protobuf encode | 534 → 506 ± 10 | 2,131 → 1,804 ± 61 | 1 / 64 |
-| Ordered binary decode | 593 → 295 ± 1 | 1,983 → 960 ± 36 | 2 / 73 |
-| Ordered binary encode | 255 → 198 ± 4 | 768 → 666 ± 27 | 1 / 128 |
-| Go v1 decode | 1,777 ± 56 | 6,610 ± 467 | 5 / 184 |
-| Go v1 encode | 625 ± 40 | 2,729 ± 103 | 1 / 128 |
-| Go v2 decode | 1,415 ± 37 | 5,677 ± 162 | 5 / 184 |
-| Go v2 encode | 587 ± 11 | 2,689 ± 141 | 1 / 128 |
+| JSON decode | 1,967 → 1,215 ± 29 | 7,670 → 4,242 ± 184 | 3 / 105 |
+| JSON encode | 1,181 → 743 ± 15 | 3,643 → 2,570 ± 51 | 1 / 128 |
+| Protobuf decode | 699 → 701 ± 13 | 2,459 → 2,564 ± 62 | 3 / 105 |
+| Protobuf encode | 547 → 519 ± 26 | 2,127 → 1,894 ± 139 | 1 / 64 |
+| Ordered binary decode | 609 → 311 ± 16 | 2,052 → 1,025 ± 82 | 2 / 73 |
+| Ordered binary encode | 258 → 205 ± 10 | 760 → 729 ± 44 | 1 / 128 |
+| Go v1 decode | 1,757 ± 25 | 6,647 ± 221 | 5 / 184 |
+| Go v1 encode | 585 ± 14 | 2,809 ± 152 | 1 / 128 |
+| Go v2 decode | 1,424 ± 21 | 5,818 ± 242 | 5 / 184 |
+| Go v2 encode | 618 ± 32 | 2,803 ± 88 | 1 / 128 |
 
 Go rows use JSON. The last column counts current ATL heap requests including
 resizes, or Go heap allocations. JSON and binary encoding each went from
@@ -37,15 +37,15 @@ launch and linking. Dependencies are warm.
 
 | Reachable | Windows changed / cached ms | Linux changed / cached ms | Windows / Linux KiB |
 | --- | ---: | ---: | ---: |
-| one · ATL before | 58.6 ± 4.9 / 36.1 | 139.1 ± 9.7 / 5.2 | 43.5 / 44.3 |
-| one · ATL | 45.9 ± 5.1 / 26.3 | 105.1 ± 6.9 / 5.2 | 47.0 / 44.3 |
-| one · Go | 901.2 ± 79.0 / 226.4 | 1,720.2 ± 91.6 / 164.8 | 2,670.5 / 2,492.2 |
-| all · ATL before | 61.1 ± 3.5 / 28.2 | 171.4 ± 8.1 / 8.6 | 786.0 / 788.3 |
-| all · ATL | 57.0 ± 3.9 / 30.9 | 128.8 ± 5.9 / 8.3 | 789.0 / 788.3 |
-| all · Go | 962.8 ± 69.9 / 218.0 | 1,941.1 ± 163.5 / 219.9 | 4,259.5 / 3,948.2 |
+| one · ATL before | 57.6 ± 6.4 / 34.5 | 128.1 ± 7.8 / 5.0 | 43.5 / 44.3 |
+| one · ATL | 47.7 ± 5.8 / 28.4 | 103.6 ± 6.1 / 4.9 | 49.0 / 52.3 |
+| one · Go | 956.2 ± 97.6 / 202.8 | 1,602.8 ± 81.7 / 173.5 | 2,670.5 / 2,492.2 |
+| all · ATL before | 63.6 ± 5.0 / 29.8 | 149.0 ± 6.0 / 7.9 | 786.0 / 788.3 |
+| all · ATL | 54.2 ± 3.9 / 30.1 | 120.7 ± 3.6 / 7.7 | 791.0 / 792.3 |
+| all · Go | 880.2 ± 36.5 / 190.4 | 1,746.3 ± 60.0 / 173.4 | 4,259.5 / 3,948.2 |
 
-Full catalog resolution took 18.5 → 11.2 ms on Windows and 83.3 → 51.5 ms on Linux.
-Compiling the full ATL object requested 43.4 MiB on both hosts. Totals include resizes.
+Full catalog resolution took 18.2 → 11.3 ms on Windows and 77.1 → 48.0 ms on Linux.
+Compiling the full ATL object requested 43.0 MiB on both hosts. Totals include resizes.
 
 ```sh
 python -B atl-benchmarks/tools/packets.py --atl .local-build/toolchain/atl --out .local-build/perf/packets.json

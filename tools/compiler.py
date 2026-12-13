@@ -23,7 +23,7 @@ def generate(work, language, files, functions):
     else:
         (folder / "go.mod").write_text("module sample\n\ngo 1.24\n")
     source = ROOT / "targeted" / "compiler" / language / ("step.atl" if atl else "helpers_step.go")
-    # Only the function body belongs in the repeated template.
+    # Repeat the function without the file header or package declaration.
     text = source.read_text()
     step = text[text.index("func mix("):].strip()
     prefix = "" if atl else "package main\n\n"
