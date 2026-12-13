@@ -1,7 +1,7 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Measure a growing TTL cache, a reserved cache and a three-way insert race."""
+"""Measure cache growth, insertion, shared reads and mixed map access."""
 import argparse
 import tempfile
 from collections import defaultdict
@@ -25,7 +25,10 @@ def main():
     rows = defaultdict(list)
     keys = 4096
     total = keys * (keys - 1) // 2
-    expected = {"growing": total, "reserved": total, "serial": keys, "contended": keys, "clock": 8192}
+    expected = {
+        "growing": total, "reserved": total, "serial": keys, "contended": keys,
+        "clock": 8192, "readers": 3 * total, "mixed": 2 * total, "snapshots": 3 * total,
+    }
     names = {name.capitalize(): name for name in expected}
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
         work = Path(scratch)

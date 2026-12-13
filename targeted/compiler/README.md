@@ -2,38 +2,38 @@
 
 ## Compiler building itself
 
-ATL `1298937`, no object cache. Medians of 13 native runs and nine under
+ATL `9787d73`, no object cache. Medians of 13 native runs and nine under
 Darling. Wall time includes launch and output. ± is median absolute deviation
 for the current build. Darling columns omit launcher time. Phases and heap
 requests are for release builds, with a separate allocation-counting pass.
 
 | Metric | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Release wall, ms | 113.6 ± 0.5 | 342.9 ± 9.7 | — |
-| Debug wall, ms | 118.9 ± 4.5 | 360.6 ± 9.7 | — |
-| Load + parse, ms | 39.6 | 90.5 | 182.4 |
-| Resolve, ms | 3.1 | 15.4 | 16.8 |
-| Analyze + x64, ms | 44.4 | 172.8 | 208.2 |
-| Optimize, ms | 3.8 | 12.8 | 13.8 |
-| Encode, ms | 6.6 | 27.9 | 31.5 |
-| Serialize object, ms | 0.4 | 3.6 | 3.9 |
-| Heap requests | 3,649 | 3,597 | 3,595 |
-| Requested MiB | 93.2 | 93.2 | 93.1 |
-| Release object, bytes | 1,212,424 | 1,398,248 | 1,118,024 |
+| Release wall, ms | 115.9 ± 1.7 | 321.0 ± 6.1 | — |
+| Debug wall, ms | 117.9 ± 1.3 | 347.7 ± 13.7 | — |
+| Load + parse, ms | 39.9 | 86.6 | 158.7 |
+| Resolve, ms | 3.2 | 13.4 | 15.1 |
+| Analyze + x64, ms | 45.3 | 164.3 | 191.9 |
+| Optimize, ms | 4.0 | 12.7 | 11.8 |
+| Encode, ms | 6.7 | 27.8 | 28.0 |
+| Serialize object, ms | 0.4 | 3.3 | 3.2 |
+| Heap requests | 3,666 | 3,614 | 3,612 |
+| Requested MiB | 93.4 | 93.5 | 93.4 |
+| Release object, bytes | 1,219,788 | 1,406,984 | 1,124,912 |
 
 ## Fixed compiler sources
 
-Both tools compile `v0.0.4` in alternating order. **v0.0.4 → 1298937**.
+Both tools compile `v0.0.4` in alternating order. **v0.0.4 → 9787d73**.
 The older timer grouped optimization and analysis, so only comparable
 phases are shown.
 
 | Metric | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Release wall, ms | 106.5 → 110.6 ± 3.4 | 312.9 → 317.4 ± 10.6 | — |
-| Debug wall, ms | 109.1 → 110.7 ± 1.3 | 340.3 → 349.6 ± 8.9 | — |
-| Load + parse, ms | 36.1 → 36.4 | 83.9 → 83.7 | 154.1 → 164.1 |
-| Resolve, ms | 2.8 → 3.0 | 13.9 → 14.1 | 14.9 → 16.1 |
-| Encode, ms | 6.6 → 6.5 | 27.2 → 27.7 | 29.4 → 29.4 |
+| Release wall, ms | 109.7 → 109.0 ± 2.5 | 307.4 → 315.8 ± 12.3 | — |
+| Debug wall, ms | 109.1 → 109.8 ± 0.6 | 317.4 → 314.3 ± 8.8 | — |
+| Load + parse, ms | 36.8 → 36.8 | 83.1 → 82.8 | 149.1 → 155.2 |
+| Resolve, ms | 2.8 → 3.0 | 13.0 → 13.3 | 14.6 → 15.9 |
+| Encode, ms | 6.6 → 6.5 | 26.6 → 26.0 | 28.1 → 29.2 |
 | Heap requests | 3,521 → 3,521 | 3,469 → 3,469 | 3,466 → 3,466 |
 | Requested MiB | 81.0 → 81.0 | 81.0 → 81.0 | 80.8 → 80.8 |
 | Release object, bytes | 1,162,323 → 1,162,323 | 1,338,104 → 1,338,104 | 1,070,624 → 1,070,624 |

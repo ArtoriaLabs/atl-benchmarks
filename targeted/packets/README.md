@@ -1,35 +1,36 @@
 # Typed packets
 
 AMD64 medians from nine alternating samples after warmup. ± is median
-absolute deviation. ATL `b72c02c` → `9787d73`. Go 1.27.4 on Windows and
+absolute deviation. Go 1.27.4 on Windows and
 1.27.1 on Linux, with `GOEXPERIMENT=jsonv2` for the v2 rows.
 
 ## One packet
 
-50,000 operations per process. Nested point, UTF-8 name and 16 integers.
+ATL `e513252` integer masks → `087c974` typed flags. 50,000 operations per process.
+Nested point, UTF-8 name and 16 integers.
 Each decode creates a fresh value. Each encode returns a fresh buffer.
 Checksums cover the decoded data and encoded lengths (124, 44 and 103 bytes).
 
 | Codec | Windows ns/op | Linux ns/op | Calls / bytes per op |
 | --- | ---: | ---: | ---: |
-| JSON decode | 1,967 → 1,215 ± 29 | 7,670 → 4,242 ± 184 | 3 / 105 |
-| JSON encode | 1,181 → 743 ± 15 | 3,643 → 2,570 ± 51 | 1 / 128 |
-| Protobuf decode | 699 → 701 ± 13 | 2,459 → 2,564 ± 62 | 3 / 105 |
-| Protobuf encode | 547 → 519 ± 26 | 2,127 → 1,894 ± 139 | 1 / 64 |
-| Ordered binary decode | 609 → 311 ± 16 | 2,052 → 1,025 ± 82 | 2 / 73 |
-| Ordered binary encode | 258 → 205 ± 10 | 760 → 729 ± 44 | 1 / 128 |
-| Go v1 decode | 1,757 ± 25 | 6,647 ± 221 | 5 / 184 |
-| Go v1 encode | 585 ± 14 | 2,809 ± 152 | 1 / 128 |
-| Go v2 decode | 1,424 ± 21 | 5,818 ± 242 | 5 / 184 |
-| Go v2 encode | 618 ± 32 | 2,803 ± 88 | 1 / 128 |
+| JSON decode | 1,196 → 1,159 ± 5 | 4,215 → 4,098 ± 61 | 3 / 105 |
+| JSON encode | 718 → 707 ± 9 | 2,505 → 2,420 ± 96 | 1 / 128 |
+| Protobuf decode | 691 → 667 ± 8 | 2,445 → 2,332 ± 58 | 3 / 105 |
+| Protobuf encode | 502 → 484 ± 4 | 1,789 → 1,711 ± 90 | 1 / 64 |
+| Ordered binary decode | 295 → 275 ± 1 | 956 → 948 ± 62 | 2 / 73 |
+| Ordered binary encode | 198 → 201 ± 3 | 690 → 614 ± 100 | 1 / 128 |
+| Go v1 decode | 1,693 ± 18 | 6,696 ± 177 | 5 / 184 |
+| Go v1 encode | 576 ± 14 | 2,810 ± 84 | 1 / 128 |
+| Go v2 decode | 1,373 ± 9 | 5,604 ± 131 | 5 / 184 |
+| Go v2 encode | 592 ± 15 | 2,762 ± 98 | 1 / 128 |
 
 Go rows use JSON. The last column counts current ATL heap requests including
-resizes, or Go heap allocations. JSON and binary encoding each went from
-two requests (192 B) to one (128 B).
+resizes, or Go heap allocations. Typed flags kept allocation counts and the
+16-byte record header and 32-byte field descriptor unchanged.
 
 ## Catalog build
 
-Both programs declare 5,500 packet structs (12,100 fields), 55 groups and
+ATL `b72c02c` → `9787d73`. Both programs declare 5,500 packet structs (12,100 fields), 55 groups and
 a root. One reaches just Packet0. All reaches the entire tree. Each sample
 changes an input ID, builds twice and checks the executable's output.
 ATL uses release mode and Go uses `-ldflags="-s -w"`. Wall time includes

@@ -32,6 +32,28 @@ Lookups, updates and scans made no heap requests. Reserving
 0.0 / 10.0 / 6.0 B/op. GroupedMap rebuilds its index when too many slots
 are marked deleted.
 
+## GroupedMap reads
+
+Median ns/op over 13 alternating samples, `9787d73` → `e513252`.
+The old lookup searched for an insertion slot on misses and returned the group, lane and
+row. Reads now return just the row ID and skip tracking deleted slots.
+Both paths made zero heap requests.
+
+| Lookup | Windows ATL | Linux ATL | Windows Go | Linux Go |
+| --- | ---: | ---: | ---: | ---: |
+| 4 IDs · hit | 15.16 → 11.24 | 47.84 → 33.94 | 3.71 | 12.73 |
+| 16,384 IDs · miss | 17.69 → 12.36 | 50.14 → 36.86 | 8.35 | 27.62 |
+| 24,576 IDs · hit | 17.31 → 14.61 | 58.16 → 43.38 | 10.33 | 33.41 |
+| 24,576 IDs · miss | 25.94 → 21.72 | 66.78 → 55.64 | 17.42 | 42.97 |
+| 28,672 IDs · miss | 36.40 → 34.85 | 90.04 → 82.16 | 17.42 | 46.48 |
+| 196,608 IDs · hit | 21.26 → 16.07 | 188.75 → 150.53 | 13.47 | 187.29 |
+| Paths · hit | 46.51 → 43.23 | 127.17 → 130.48 | 18.78 | 85.02 |
+| Paths · miss | 43.46 → 37.85 | 107.81 → 104.58 | 21.28 | 65.14 |
+
+String hit times on Linux differed by less than the median absolute
+deviation (10–13 ns). A separate linear map experiment slowed 196,608-ID
+hits on Linux from 136 to 164 ns, so Map keeps its original probe.
+
 ## Short-circuit branches
 
 Paired Map ns/op, **v0.0.3 → 8b540f2**. A probe now jumps directly

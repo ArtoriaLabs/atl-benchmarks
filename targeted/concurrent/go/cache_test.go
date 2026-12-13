@@ -4,6 +4,7 @@
 package main
 
 import (
+	"maps"
 	"sync"
 	"testing"
 	"time"
@@ -150,4 +151,114 @@ func BenchmarkClock(b *testing.B) {
 		count += 8192
 	}
 	b.ReportMetric(float64(count), "checksum")
+}
+
+type sharedStore struct {
+	mu    sync.RWMutex
+	items map[int32]int32
+}
+
+func (s *sharedStore) readAll() int64 {
+	var total int64
+	for key := range int32(keys) {
+		s.mu.RLock()
+		value, ok := s.items[key]
+		s.mu.RUnlock()
+		if !ok {
+			panic("unexpected miss")
+		}
+		total += int64(value & (keys - 1))
+	}
+	return total
+}
+
+func (s *sharedStore) accessBatch(writing bool, generation int32) int64 {
+	var first, second, sum int64
+	var group sync.WaitGroup
+	group.Add(2)
+	go func() {
+		defer group.Done()
+		first = s.readAll()
+	}()
+	go func() {
+		defer group.Done()
+		second = s.readAll()
+	}()
+	if writing {
+		for key := range int32(keys) {
+			s.mu.Lock()
+			s.items[key] = key | generation
+			s.mu.Unlock()
+		}
+	} else {
+		sum = s.readAll()
+	}
+	group.Wait()
+	return sum + first + second
+}
+
+func newSharedStore() *sharedStore {
+	s := &sharedStore{
+		items: make(map[int32]int32, keys),
+	}
+	for key := range int32(keys) {
+		s.items[key] = key
+	}
+	return s
+}
+
+func sharedAccess(b *testing.B, writing bool) {
+	s := newSharedStore()
+	var sum int64
+	var generation int32
+	for b.Loop() {
+		generation ^= keys
+		sum += s.accessBatch(writing, generation)
+	}
+	b.ReportMetric(float64(sum), "checksum")
+}
+
+func BenchmarkReaders(b *testing.B) {
+	sharedAccess(b, false)
+}
+
+func BenchmarkMixed(b *testing.B) {
+	sharedAccess(b, true)
+}
+
+func (s *sharedStore) sumSnapshot() int64 {
+	s.mu.RLock()
+	snapshot := maps.Clone(s.items)
+	s.mu.RUnlock()
+	var sum int64
+	for _, value := range snapshot {
+		sum += int64(value)
+	}
+	return sum
+}
+
+func (s *sharedStore) snapshotBatch() int64 {
+	var first, second int64
+	var group sync.WaitGroup
+	group.Add(2)
+	go func() {
+		defer group.Done()
+		first = s.sumSnapshot()
+	}()
+	go func() {
+		defer group.Done()
+		second = s.sumSnapshot()
+	}()
+	sum := s.sumSnapshot()
+	group.Wait()
+	return sum + first + second
+}
+
+func BenchmarkSnapshots(b *testing.B) {
+	s := newSharedStore()
+	var sum int64
+	for b.Loop() {
+		sum += s.snapshotBatch()
+	}
+	b.ReportMetric(float64(sum), "checksum")
 }

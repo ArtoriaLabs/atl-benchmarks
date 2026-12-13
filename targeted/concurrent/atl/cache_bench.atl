@@ -91,3 +91,80 @@ func clock(@borrow_mut b Bench) Result {
         b.checksum = b.checksum.wrap_add(8192)
     }
 }
+
+func read_all(map SafeMap<int32, int32>) Result<int64> {
+    var total int64
+    for key in 0..keys {
+        value := map.get(key)?
+        total = total.wrap_add(int64(value & (keys - 1)))
+    }
+    return total
+}
+
+// Each participant traverses the same populated table. A writer changes
+// only the generation bit, so the sum is independent of the interleaving.
+func access_batch(map SafeMap<int32, int32>, writing bool, generation int32) Result<int64> {
+    first := Thread.start(read_all, map)?
+    @on_error defer first.join_discard()
+    second := Thread.start(read_all, map)?
+    @on_error defer second.join_discard()
+    var sum int64
+    if writing {
+        for key in 0..keys {
+            map.set(key, key | generation)?
+        }
+    } else {
+        sum = read_all(map)?
+    }
+    return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+}
+
+func shared_access(@borrow_mut b Bench, writing bool) Result {
+    map := SafeMap<int32, int32>.new(int64(keys))?
+    defer map.destroy()
+    _ = populate(map)?
+    var generation int32
+    for b.loop() {
+        generation = generation ^ keys
+        b.checksum = b.checksum.wrap_add(access_batch(map, writing, generation)?)
+    }
+}
+
+@bench
+func readers(@borrow_mut b Bench) Result {
+    shared_access(b, false)?
+}
+
+@bench
+func mixed(@borrow_mut b Bench) Result {
+    shared_access(b, true)?
+}
+
+func sum_snapshot(map SafeMap<int32, int32>) Result<int64> {
+    snapshot := map.snapshot()?
+    defer snapshot.destroy()
+    var sum int64
+    for value in snapshot.values() {
+        sum = sum.wrap_add(int64(value))
+    }
+    return sum
+}
+
+func snapshot_batch(map SafeMap<int32, int32>) Result<int64> {
+    first := Thread.start(sum_snapshot, map)?
+    @on_error defer first.join_discard()
+    second := Thread.start(sum_snapshot, map)?
+    @on_error defer second.join_discard()
+    sum := sum_snapshot(map)?
+    return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+}
+
+@bench
+func snapshots(@borrow_mut b Bench) Result {
+    map := SafeMap<int32, int32>.new(int64(keys))?
+    defer map.destroy()
+    _ = populate(map)?
+    for b.loop() {
+        b.checksum = b.checksum.wrap_add(snapshot_batch(map)?)
+    }
+}
