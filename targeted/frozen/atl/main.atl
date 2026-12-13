@@ -104,4 +104,186 @@ func main() Result {
         }
     }
     record("commands", "contains", count, sum, start)
+
+    probe("uniform", commands.keys(), false)?
+    probe("weighted", commands.keys(), true)?
+    probe("length", impossible.keys(), false)?
+    probe("miss", unrelated.keys(), false)?
+    probe("near", near.keys(), false)?
+    shared_prefix()?
+}
+
+const passes int64 = 32
+const batch int64 = 8192
+
+const impossible := {
+    "": 1,
+    "x": 2,
+    "new-file": 3,
+    "start-build": 4,
+}
+
+const unrelated := {
+    "co": 1,
+    "xyz": 2,
+    "page": 3,
+    "wrong": 4,
+    "random": 5,
+    "unknown": 6,
+    "something": 7,
+}
+
+const near := {
+    "helq": 1,
+    "--helz": 2,
+    "-t": 3,
+    "targats": 4,
+    "bootstraq": 5,
+    "line": 6,
+    "builx": 7,
+    "rug": 8,
+    "tent": 9,
+    "asc": 10,
+    "obx": 11,
+    "typez": 12,
+    "checq": 13,
+    "parss": 14,
+    "tokenz": 15,
+}
+
+const renders := {
+    "renderer.mesh": 1,
+    "renderer.text": 2,
+    "renderer.quad": 3,
+    "renderer.line": 4,
+    "renderer.node": 5,
+    "renderer.tree": 6,
+    "renderer.view": 7,
+    "renderer.bone": 8,
+    "renderer.skin": 9,
+    "renderer.data": 10,
+    "renderer.path": 11,
+    "renderer.glow": 12,
+    "renderer.blur": 13,
+    "renderer.mask": 14,
+    "renderer.edge": 15,
+    "renderer.tile": 16,
+}
+
+@pure @noheap
+func render_id(name string) int32 {
+    switch name {
+        case "renderer.mesh":
+            return 1
+        case "renderer.text":
+            return 2
+        case "renderer.quad":
+            return 3
+        case "renderer.line":
+            return 4
+        case "renderer.node":
+            return 5
+        case "renderer.tree":
+            return 6
+        case "renderer.view":
+            return 7
+        case "renderer.bone":
+            return 8
+        case "renderer.skin":
+            return 9
+        case "renderer.data":
+            return 10
+        case "renderer.path":
+            return 11
+        case "renderer.glow":
+            return 12
+        case "renderer.blur":
+            return 13
+        case "renderer.mask":
+            return 14
+        case "renderer.edge":
+            return 15
+        case "renderer.tile":
+            return 16
+    }
+    return 0
+}
+
+// Order is independent of map iteration. Both languages copy their input
+// and advance the same 64-bit generator before the clock starts.
+func stream(source string[], weighted bool) Result<List<@owned string>> {
+    keys := List<@owned string>.new(batch)?
+    @on_error defer keys.destroy()
+    var state uint64 = 125692
+    for i in int64(0)..batch {
+        state = state.wrap_mul(6364136223846793005).wrap_add(1)
+        r := int64(state >> 32)
+        var at int64 = r.try_mod(source.len)?
+        if weighted {
+            n := r % 100
+            if n < 40 {
+                at = 6
+            } else if n < 65 {
+                at = 7
+            } else if n < 80 {
+                at = 8
+            } else if n < 90 {
+                at = 12
+            } else {
+                at = (r / 100).try_mod(source.len)?
+            }
+        }
+        keys.append_reserved((source[at]?).clone()?)?
+    }
+    return keys
+}
+
+func probe(label string, source string[], weighted bool) Result {
+    keys := stream(source, weighted)?
+    defer keys.destroy()
+    count := keys.len.wrap_mul(passes)
+    var sum int64
+    start := os.monotonic_ns()
+    for pass in int64(0)..passes {
+        for key in keys {
+            sum = sum.wrap_add(int64(dispatch(key)))
+        }
+    }
+    record(label, "switch", count, sum, start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..passes {
+        for key in keys {
+            if commands.contains(key) {
+                sum = sum.wrap_add(1)
+            }
+        }
+    }
+    record(label, "contains", count, sum, start)
+}
+
+func shared_prefix() Result {
+    keys := stream(renders.keys(), false)?
+    defer keys.destroy()
+    count := keys.len.wrap_mul(passes)
+    var sum int64
+    start := os.monotonic_ns()
+    for pass in int64(0)..passes {
+        for key in keys {
+            sum = sum.wrap_add(int64(render_id(key)))
+        }
+    }
+    record("prefix", "switch", count, sum, start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..passes {
+        for key in keys {
+            if renders.contains(key) {
+                sum = sum.wrap_add(1)
+            }
+        }
+    }
+    record("prefix", "contains", count, sum, start)
 }

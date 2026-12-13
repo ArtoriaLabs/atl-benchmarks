@@ -77,4 +77,27 @@ func main() {
 		}
 	}
 	meter.Record("commands", "contains", count, sum, start)
+
+	probe("uniform", keys, false)
+	probe("weighted", keys, true)
+	probe("length", []string{"", "x", "new-file", "start-build"}, false)
+	probe("miss", []string{"co", "xyz", "page", "wrong", "random", "unknown", "something"}, false)
+	probe("near", []string{
+		"helq",
+		"--helz",
+		"-t",
+		"targats",
+		"bootstraq",
+		"line",
+		"builx",
+		"rug",
+		"tent",
+		"asc",
+		"obx",
+		"typez",
+		"checq",
+		"parss",
+		"tokenz",
+	}, false)
+	sharedPrefix()
 }
