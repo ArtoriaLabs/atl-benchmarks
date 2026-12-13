@@ -115,8 +115,10 @@ func main() Result {
     numbers(batch, passes)?
 }
 
-const passes int64 = 32
-const batch int64 = 8192
+const (
+    passes int64 = 32
+    batch int64 = 8192
+)
 
 const impossible := {
     "": 1,

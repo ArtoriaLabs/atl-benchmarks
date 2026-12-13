@@ -1,8 +1,6 @@
 """Measure preprocessing overhead on programs with identical release objects."""
-import re
-
 from allocations import compiler_meter, split
-from measure import ordered
+from measure import ordered, phase_times
 from target import Target
 
 
@@ -40,8 +38,8 @@ def compare_macros(args, work, rows, main):
     for i in range(args.samples + 1):
         for name, source in ordered(list(cases.items()), i):
             log, wall = target.run(args.atl, "obj", "-timings", source, obj)
-            parse = re.search(r"^load \+ parse\s+(\d+) us$", log, re.MULTILINE)
-            if not parse:
+            parse = phase_times(log).get("load + parse")
+            if parse is None:
                 raise ValueError(f"missing parse time from {log}")
             if not i:
                 if reference is None:
@@ -49,7 +47,7 @@ def compare_macros(args, work, rows, main):
                 elif obj.read_bytes() != reference:
                     raise ValueError(f"{name} produced different release code")
             else:
-                rows[name + ".parse_ms"].append(int(parse[1]) / 1000)
+                rows[name + ".parse_ms"].append(parse / 1000)
                 rows[name + ".wall_ms"].append(wall)
 
     if not args.skip_meter:

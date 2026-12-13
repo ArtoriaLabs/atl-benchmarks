@@ -1,6 +1,5 @@
 """Compare native builds on a common synthetic project and real ATL compiler sources."""
 import argparse
-import re
 import secrets
 import tempfile
 from collections import defaultdict
@@ -8,7 +7,7 @@ from pathlib import Path
 
 from allocations import compiler_totals
 from macros import compare_macros
-from measure import EXE, ROOT, absolute, ordered, positive, run, save
+from measure import EXE, ROOT, absolute, ordered, phase_times, positive, run, save
 from target import Target, target_option
 
 
@@ -90,10 +89,8 @@ def self_compile(args, work, rows):
                 if i == args.samples:
                     rows[key + ".object_bytes"].append(obj.stat().st_size)
                 rows[key + ".wall_ms"].append(elapsed)
-                for line in log.splitlines():
-                    phase = re.fullmatch(r"(.+?)\s+(\d+) us", line)
-                    if phase:
-                        rows[key + "." + phase[1] + "_ms"].append(int(phase[2]) / 1000)
+                for phase, us in phase_times(log).items():
+                    rows[f"{key}.{phase}_ms"].append(us / 1000)
     if not args.skip_meter:
         for name, tool, src in tools:
             requests, size = compiler_totals(tool, src, fixture, work / name, target)

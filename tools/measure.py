@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -27,13 +28,25 @@ def absolute(path):
 def run(*command, cwd=None, env=ENV, timeout=None):
     start = time.perf_counter_ns()
     child = subprocess.run(
-        command, cwd=cwd, env=env, timeout=timeout,
+        command, check=False, cwd=cwd, env=env, timeout=timeout,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
     ms = (time.perf_counter_ns() - start) / 1e6
     if child.returncode:
         raise SystemExit(f"{' '.join(map(str, command))}\n{child.stdout}")
     return child.stdout.strip(), ms
+
+
+def phase_times(log, through=None):
+    """Microseconds in report order, optionally ending at a shared phase."""
+    phases = {}
+    for name, elapsed in re.findall(r"^(.+?)[ \t]+(\d+) us$", log, re.MULTILINE):
+        phases[name] = int(elapsed)
+        if name == through:
+            return phases
+    if through is not None:
+        raise ValueError(f"missing {through} timing: {log}")
+    return phases
 
 
 def ordered(items, repetition):

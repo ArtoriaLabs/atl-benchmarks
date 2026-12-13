@@ -3,8 +3,10 @@
 from bench.common.support.inputs import lengths
 from std.fs.path import Path
 
-const groups int64 = 128
-const width int64 = 64
+const (
+    groups int64 = 128
+    width int64 = 64
+)
 
 // Comment padding varies file size independently of declaration count.
 func leaf(path Path, id int64, padding string) Result {

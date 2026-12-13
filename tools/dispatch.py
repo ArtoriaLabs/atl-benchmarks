@@ -1,13 +1,12 @@
 """Compare native switches and immutable tables over varied key distributions."""
 import argparse
-import re
 import shutil
 import tempfile
 from collections import defaultdict
 from pathlib import Path
 from string import Template
 
-from measure import EXE, ROOT, absolute, ordered, positive, save
+from measure import EXE, ROOT, absolute, ordered, phase_times, positive, save
 from target import Target, target_option
 
 SIZES = (2, 4, 8, 15, 16, 32, 64, 128, 256, 1024)
@@ -166,10 +165,9 @@ def compile_atl(work, tools, samples, key, rows, target):
                 raise ValueError(f"expanded and direct objects disagree for {key}")
             if i:
                 prefix = f"{key}.{name}."
-                phases = re.findall(r"^.+?\s+(\d+) us$", log, re.MULTILINE)
-                if not phases:
-                    raise ValueError(f"missing phase timings: {log}")
-                rows[prefix + "compile_us"].append(sum(map(int, phases)))
+                # Earlier compilers did not time object serialization.
+                phases = phase_times(log, through="encode")
+                rows[prefix + "compile_us"].append(sum(phases.values()))
                 rows[prefix + "object_bytes"].append(obj.stat().st_size)
     for name, compiler in tools:
         binary = work / (name + EXE)

@@ -8,7 +8,6 @@ from allocations import measured_runtime, split
 from measure import EXE, ROOT, absolute, ordered, positive, save
 from target import Target, target_option
 
-
 VARIANTS = {
     "maps": ["grouped"],
     "small-maps": ["fixed", "small"],

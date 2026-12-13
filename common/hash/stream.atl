@@ -3,8 +3,10 @@ from bench.common.support.inputs import lengths, pattern
 // Five batches per algorithm. Together they cover one million records
 // with varied offsets in a 64 MiB buffer. The tail lets a record straddle
 // the wrap point without splitting it into two hash calls.
-const window int64 = 67108864
-const repetitions int64 = 20000
+const (
+    window int64 = 67108864
+    repetitions int64 = 20000
+)
 
 @noheap
 func scan(input string, start int64, blake bool) Result<uint64> {
