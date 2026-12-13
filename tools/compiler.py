@@ -87,6 +87,8 @@ def self_compile(args, work, rows):
                 )
                 if not i:
                     continue
+                if i == args.samples:
+                    rows[key + ".object_bytes"].append(obj.stat().st_size)
                 rows[key + ".wall_ms"].append(elapsed)
                 for line in log.splitlines():
                     phase = re.fullmatch(r"(.+?)\s+(\d+) us", line)
