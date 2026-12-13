@@ -1,4 +1,4 @@
-from bench.common.support.meter import record
+from std.testing import Bench
 #ifdef FIXED
 from std.collections.maps.fixed import FixedMap
 #else
@@ -26,7 +26,7 @@ func build<const N>(keys int64[], seed int64) Result<int64> {
     return table.len
 }
 
-func measure<const N>(n, rounds int64) Result {
+func measure<const N>(@borrow_mut b Bench, n, rounds int64) Result {
     label := f"n{n}"
     defer label.destroy()
     var ids int64[N]
@@ -36,11 +36,11 @@ func measure<const N>(n, rounds int64) Result {
     keys := ids.prefix(n)
     count := n.wrap_mul(rounds)
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         sum = sum.wrap_add(build<N>(keys, pass)?)
     }
-    record(label, "build", count, sum, start)
+    b.report(label, count, sum, "build")?
 
 #ifdef FIXED
     var table FixedMap<int64, int64, N>
@@ -56,16 +56,16 @@ func measure<const N>(n, rounds int64) Result {
         table[key]? = i
     }
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             sum = sum.wrap_add(table[key]?)
         }
     }
-    record(label, "hit", count, sum, start)
+    b.report(label, count, sum, "hit")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             if table.find(key.wrap_add(1))? == null {
@@ -73,24 +73,25 @@ func measure<const N>(n, rounds int64) Result {
             }
         }
     }
-    record(label, "miss", count, sum, start)
+    b.report(label, count, sum, "miss")?
 
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for i, key in keys {
             table[key]? = i ^ pass
         }
     }
-    record(label, "update", count, table.len, start)
+    b.report(label, count, table.len, "update")?
     for i, key in keys {
         assert(table[key]? == (i ^ rounds.wrap_sub(1)))
     }
 }
 
-func main() Result {
-    measure<8>(2, 131072)?
-    measure<8>(4, 65536)?
-    measure<8>(8, 32768)?
-    measure<16>(9, 32768)?
-    measure<64>(64, 4096)?
+@bench
+func small_maps(@borrow_mut b Bench) Result {
+    measure<8>(b, 2, 131072)?
+    measure<8>(b, 4, 65536)?
+    measure<8>(b, 8, 32768)?
+    measure<16>(b, 9, 32768)?
+    measure<64>(b, 64, 4096)?
 }

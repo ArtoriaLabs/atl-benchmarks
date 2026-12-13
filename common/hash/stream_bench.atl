@@ -1,3 +1,4 @@
+from std.testing import Bench
 from bench.common.support.inputs import lengths, pattern
 
 // Five batches per algorithm. Together they cover one million records
@@ -29,7 +30,8 @@ func scan(input string, start int64, blake bool) Result<uint64> {
     return sum
 }
 
-func main() Result {
+@bench
+func stream(@borrow_mut b Bench) Result {
     var total, largest int64
     for size in lengths {
         total = total.try_add(size)?
@@ -43,12 +45,14 @@ func main() Result {
     defer input.destroy()
     for pass in int64(0)..5 {
         offset := pass.try_mul(bytes)?
+        variant := f"{pass}"
+        defer variant.destroy()
         for order in int64(0)..2 {
             blake := ((pass + order) & 1) == 0
-            start := os.monotonic_ns()
+            label := blake ? "b3" : "sha"
+            b.start()?
             check := scan(input, offset, blake)?
-            elapsed := os.monotonic_ns().wrap_sub(start)
-            println(blake ? "b3" : "sha", pass, records, bytes, elapsed, check)
+            b.report(label, records, int64.wrap(check), variant)?
         }
     }
 }

@@ -4,6 +4,30 @@ Run the commands in each topic from the language repository. Use the host
 compiler, adding `.exe` on Windows. Store JSON under `.local-build/perf`.
 The topic READMEs keep medians. Raw samples stay local.
 
+Run `atl bench -count 5 atl-benchmarks/common/runtime` or select a function
+with `-filter`. Each `*_bench.atl` file runs independently. For example,
+
+```atl
+from std.testing import Bench
+
+@bench @noheap
+func mix(@borrow_mut b Bench) {
+    var x uint32 = 42
+    for b.loop() {
+        x = (x ^ (x >> 13)).wrap_mul(16777619)
+    }
+    b.checksum = int64(x)
+}
+```
+
+Setup and teardown stay outside `b.loop()`. Use `-time 100ms` or `-n N` to
+control it. For a fixed workload, use `b.start()?` and
+`b.report(name, operations, checksum)?`. Read `b.result()?` after the loop or
+report to assert a limit on total `ns`. With `-mem`, it also exposes `requests`
+and `bytes` under `#ifdef HEAP_STATS`. Use the normal runtime for timings.
+`-raw` writes tab-separated name, operations, checksum, elapsed ns and optional
+heap totals. Only binaries are cached.
+
 | AMD64 environment | CPU | Go |
 | --- | --- | --- |
 | Windows 11 | Core i5-11300H | 1.27.4 |

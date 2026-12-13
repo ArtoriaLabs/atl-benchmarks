@@ -1,6 +1,7 @@
-from bench.common.support.meter import record
+from std.testing import Bench
 
-func main() Result {
+@bench
+func dispatch(@borrow_mut b Bench) Result {
     var state uint64 = 125692
     keys := List<ELEMENT>.new(8192)?
     defer keys.destroy()
@@ -12,12 +13,12 @@ func main() Result {
         expected = expected.wrap_add(SCORE(id))
     }
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in 0..16 {
         for key in keys {
             sum = sum.wrap_add(int64(LOOKUP(key)))
         }
     }
-    record(NAME, "hit", keys.len.wrap_mul(16), sum, start)
+    b.report(NAME, keys.len.wrap_mul(16), sum, "hit")?
     assert(sum == expected.wrap_mul(16))
 }

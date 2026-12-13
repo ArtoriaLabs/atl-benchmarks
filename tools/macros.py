@@ -1,5 +1,5 @@
 """Measure preprocessing overhead on programs with identical release objects."""
-from allocations import compiler_meter, split
+from allocations import compiler_meter
 from measure import ordered, phase_times
 from target import Target
 
@@ -54,6 +54,6 @@ def compare_macros(args, work, rows, main):
         meter = compiler_meter(args.atl, args.src, work / "meter", target)
         for name, source in cases.items():
             count, _ = target.run(meter, "obj", source, obj, args.src / "stdlib")
-            calls, size = split(int(count))
+            calls, size = map(int, count.split())
             rows[name + ".requests"].append(calls)
             rows[name + ".requested_bytes"].append(size)

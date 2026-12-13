@@ -1,7 +1,8 @@
+from std.testing import Bench
 from bench.common.support.inputs import pattern
 
 // Compare binary digests by default. Add -D HEX to include string formatting
-// and ownership. Each row is algorithm, input bytes, calls, ns and checksum.
+// and ownership. Use -count to rotate sizes and alternate algorithms.
 const sizes = int64[12]{
     0, 32, 64, 256, 1024, 2783, 4096, 8192, 16384, 65536, 1048576, 16777216,
 }
@@ -9,10 +10,10 @@ const sizes = int64[12]{
 #ifndef HEX
 @noheap
 #endif
-func batch(input string, count int64, blake bool) Result<uint64> {
+func hash_input(@borrow_mut b Bench, input string, blake bool) Result<uint64> {
     var checksum uint64
     if blake {
-        for i in int64(0)..count {
+        for b.loop() {
 #ifdef HEX
             digest := hash.blake3(input)?
             byte := digest.get(0) ?? 0
@@ -24,7 +25,7 @@ func batch(input string, count int64, blake bool) Result<uint64> {
             checksum = checksum.wrap_add(uint64(byte))
         }
     } else {
-        for i in int64(0)..count {
+        for b.loop() {
 #ifdef HEX
             digest := hash.sha256(input)?
             byte := digest.get(0) ?? 0
@@ -39,36 +40,26 @@ func batch(input string, count int64, blake bool) Result<uint64> {
     return checksum
 }
 
-func measure(input string, blake bool) Result {
+func measure(@borrow_mut b Bench, input string, blake bool) Result {
 #ifdef HEX
     label := blake ? "b3-hex" : "sha-hex"
 #else
     label := blake ? "b3" : "sha"
 #endif
-    var count int64 = 1
-    for {
-        start := os.monotonic_ns()
-        checksum := batch(input, count, blake)?
-        elapsed := os.monotonic_ns().wrap_sub(start)
-        if elapsed >= 20000000 {
-            println(label, input.len, count, elapsed, checksum)
-            return
-        }
-        count = count.wrap_mul(2)
-    }
+    checksum := hash_input(b, input, blake)?
+    b.report(f"{label}.{input.len}", b.iterations(), int64.wrap(checksum))?
 }
 
-func main() Result {
+@bench
+func hashing(@borrow_mut b Bench) Result {
     data := pattern(16777216)?
     defer data.destroy()
-    // Rotate the working set and alternate which algorithm runs first.
-    for pass in int64(0)..7 {
-        for i in int64(0)..sizes.len {
-            n := sizes[(i + pass) % sizes.len]?
-            input := data.prefix(n)
-            first := (i & 1) != 0
-            measure(input, first)?
-            measure(input, !first)?
-        }
+    shift := b.sample_index() % sizes.len
+    for i in int64(0)..sizes.len {
+        n := sizes[i.wrap_add(shift) % sizes.len]?
+        input := data.prefix(n)
+        first := (i & 1) != 0
+        measure(b, input, first)?
+        measure(b, input, !first)?
     }
 }

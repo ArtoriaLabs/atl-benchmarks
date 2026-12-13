@@ -31,7 +31,8 @@ array for dense integer indexing.
 
 ## Generated switches and tables
 
-Eleven native samples and seven under Darling, each with 131,072 hits.
+Each sample uses 131,072 hits. Switches use eleven native samples and seven
+under Darling. The two FrozenMap rows use 31 and nine with ATL `8b540f2`.
 Short strings have the form `render.1000`. The long prefix is
 `engine.scene.materials.renderer.`. Most arms return integer constants.
 The assignment case writes a local and returns it after the switch.
@@ -56,8 +57,8 @@ The lookup checks presence in both languages.
 | 64 · assignment per arm | 12.79 / 18.11 | 30.29 / 44.45 | 29.83 / 55.68 |
 | 128 · clusters of 8 integers | 2.44 / 17.76 | 13.55 / 45.61 | 9.74 / 39.44 |
 | 128 · sparse integers | 1.71 / 17.58 | 8.21 / 45.89 | 8.15 / 42.69 |
-| 1,024 · FrozenMap membership | 3.59 / 13.83 | 13.93 / 52.28 | 15.89 / 63.06 |
-| 1,024 · FrozenMap lookup | 3.46 / 13.78 | 12.96 / 48.02 | 13.10 / 46.75 |
+| 1,024 · FrozenMap membership | 3.90 / 15.39 | 13.95 / 50.47 | 13.15 / 55.09 |
+| 1,024 · FrozenMap lookup | 3.76 / 14.98 | 13.30 / 43.97 | 13.25 / 57.38 |
 
 At 1,024 short labels, the ATL change from 3f3bf38 measured
 529.44 → 3.08 ns on Windows and 1359.84 → 12.55 ns on Linux.
@@ -79,14 +80,14 @@ benchmark harness and exclude the linked runtime.
 | 1,024 membership | 1607 → 1909 | 5468 → 6194 | 79016 → 13579 | 94616 → 14912 |
 | 1,024 lookup | 1822 → 2184 | 4741 → 6009 | 79314 → 17935 | 94984 → 19368 |
 
-For the two long-key tables, **v0.0.2 → fc3e98b** avoids redecoding
-unescaped text and collecting the long keys twice. Median compile µs
-over 31 native runs and nine under Darling. Object sizes stayed the same.
+The long-key tables use **v0.0.3 → 8b540f2** on the same expanded input.
+Median compile µs through encoding over 31 native runs and nine under
+Darling. Object sizes stayed the same for each target.
 
 | 1,024 keys | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Membership | 1,943 → 1,726 | 7,668 → 5,851 | 6,156 → 5,917 |
-| Checked lookup | 2,054 → 1,669 | 6,357 → 6,029 | 6,232 → 5,832 |
+| Membership | 1,708 → 1,648 | 5,139 → 4,842 | 4,855 → 4,488 |
+| Checked lookup | 1,669 → 1,574 | 4,487 → 4,192 | 5,063 → 4,207 |
 
 ```sh
 python -B atl-benchmarks/tools/collection.py frozen --atl .local-build/toolchain/atl --samples 13 --out .local-build/perf/frozen.json

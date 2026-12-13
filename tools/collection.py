@@ -4,7 +4,6 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from allocations import measured_runtime, split
 from measure import EXE, ROOT, absolute, ordered, positive, save
 from target import Target, target_option
 
@@ -16,25 +15,38 @@ VARIANTS = {
 }
 
 
+def allocation_free(label, variant):
+    # Stable guarantees of these workloads. No machine-specific time limits.
+    group, operation = label.rsplit(".", 1)
+    if operation in {"hit", "miss", "update", "iterate", "sparse", "reuse", "fixed",
+                     "static", "mutable", "switch", "contains"}:
+        return True
+    if operation == "build" and variant == "fixed":
+        return True
+    inline = operation == "small" or (operation == "build" and variant == "small")
+    return inline and int(group.removeprefix("n")) <= 8
+
+
 def build(args, work, target):
     folder = ROOT / "targeted" / args.topic
     go = work / ("go" + EXE)
     target.build_go(folder / "go", go)
-    tools = [(args.atl, args.src, ["current", *VARIANTS[args.topic]])]
-    if args.baseline:
-        tools.insert(0, (args.baseline, args.fixture, ["baseline"]))
+    entry, = (folder / "atl").glob("*_bench.atl")
     programs = {"go": ([go], [go, "alloc"])}
-    for tool, src, variants in tools:
-        counter = measured_runtime(tool, src, work / (variants[0] + "-src"), target)
-        for name in variants:
-            obj = work / (name + ".o")
-            plain = work / (name + EXE)
-            counted = work / (name + "-meter" + EXE)
-            flags = ["-D", name.upper()] if name in VARIANTS[args.topic] else []
-            target.run(tool, "obj", *flags, folder / "atl", obj)
-            target.run(tool, "link", obj, tool.parent / "runtime.o", plain)
-            target.run(tool, "link", obj, counter, counted)
-            programs[name] = ([plain], [counted])
+    tools = {"current": args.atl}
+    if args.baseline:
+        tools["baseline"] = args.baseline
+    tools.update(dict.fromkeys(VARIANTS[args.topic], args.atl))
+    for name, tool in tools.items():
+        flags = ["-D", name.upper()] if name in VARIANTS[args.topic] else []
+        commands = []
+        for suffix, mode in (("", []), ("-mem", ["-mem"])):
+            binary = work / (name + suffix + EXE)
+            target.run(
+                tool, "bench", "-c", "-cache", work / "cache", *flags, *mode, "-o", binary, entry
+            )
+            commands.append([binary, "-raw"])
+        programs[name] = commands
     return programs
 
 
@@ -60,7 +72,9 @@ def measure(programs, samples, target):
                         continue
                     case = f"{label}.{name}."
                     if counting:
-                        calls, size = values if name == "go" else split(values[0])
+                        calls, size = values[-2:]
+                        if (calls or size) and name not in ("go", "baseline") and allocation_free(label, name):
+                            raise ValueError(f"{label}.{name} should not allocate, got {calls} requests, {size} B")
                         rows[case + "allocs"].append(calls)
                         rows[case + "bytes_per_op"].append(size / operations)
                     else:
@@ -81,16 +95,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("topic", choices=VARIANTS)
     parser.add_argument("--atl", required=True, type=absolute)
-    parser.add_argument("--src", default=ROOT.parent / "src", type=absolute)
     parser.add_argument("--baseline", type=absolute)
-    parser.add_argument("--fixture", type=absolute)
     parser.add_argument("--samples", type=positive, default=7)
     parser.add_argument("--out", type=Path, required=True)
     target_option(parser)
     args = parser.parse_args()
     target = Target(args.darling)
-    if args.baseline and not args.fixture:
-        parser.error("--baseline needs --fixture")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         programs = build(args, Path(scratch), target)

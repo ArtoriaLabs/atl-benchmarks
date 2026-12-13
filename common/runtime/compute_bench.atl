@@ -1,4 +1,5 @@
-// Print the final state so each compiler runs the same dependency chains.
+from std.testing import Bench
+
 const steps int32 = 12000000
 
 @noheap
@@ -22,12 +23,20 @@ func integrate(initial, velocity float64, count int32) float64 {
     return position
 }
 
-func main() {
-    start := os.monotonic_ns()
-    bits := mix(42, steps)
-    middle := os.monotonic_ns()
-    result := integrate(1.0, 0.1, steps)
-    end := os.monotonic_ns()
-    println("integer", middle.wrap_sub(start), "ns", bits)
-    println("float", end.wrap_sub(middle), "ns", result)
+@bench
+func integer_math(@borrow_mut b Bench) Result {
+    var bits uint64 = 42
+    for b.loop() {
+        bits = mix(bits, steps)
+    }
+    b.report("integer", b.iterations().try_mul(int64(steps))?, int64.wrap(bits))?
+}
+
+@bench
+func float_math(@borrow_mut b Bench) Result {
+    position := 1.0
+    for b.loop() {
+        position = integrate(position, 0.1, steps)
+    }
+    b.report("float", b.iterations().try_mul(int64(steps))?, int64.wrap(position.bits()))?
 }

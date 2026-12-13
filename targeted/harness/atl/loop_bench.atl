@@ -1,0 +1,45 @@
+from std.testing import Bench
+
+#ifndef ROUNDS
+#define ROUNDS 16777216
+#endif
+
+const rounds int64 = ROUNDS
+
+@bench @noheap
+func add_loop(@borrow_mut b Bench) {
+    var sum uint32
+    for b.loop() {
+        sum = sum.wrap_add(21)
+    }
+    b.checksum = int64(sum)
+}
+
+@bench
+func add_batch(@borrow_mut b Bench) Result {
+    var sum uint32
+    b.start()?
+    for i in int64(0)..rounds {
+        sum = sum.wrap_add(21)
+    }
+    b.report("add_batch", rounds, int64(sum))?
+}
+
+@bench @noheap
+func mix_loop(@borrow_mut b Bench) {
+    var state uint32 = 42
+    for b.loop() {
+        state = (state ^ (state >> 13)).wrap_mul(16777619)
+    }
+    b.checksum = int64(state)
+}
+
+@bench
+func mix_batch(@borrow_mut b Bench) Result {
+    var state uint32 = 42
+    b.start()?
+    for i in int64(0)..rounds {
+        state = (state ^ (state >> 13)).wrap_mul(16777619)
+    }
+    b.report("mix_batch", rounds, int64(state))?
+}

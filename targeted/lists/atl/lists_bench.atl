@@ -1,6 +1,6 @@
 from std.collections.lists.fixed import FixedList
 from std.collections.lists.small import SmallList
-from bench.common.support.meter import record
+from std.testing import Bench
 
 func plain(count, seed, capacity int64) Result<int64> {
     values := List<int64>.new(capacity)?
@@ -41,45 +41,44 @@ func fixed(count, seed int64) Result<int64> {
     return sum
 }
 
-func measure(count, builds int64) Result {
+func measure(@borrow_mut b Bench, count, builds int64) Result {
     label := f"n{count}"
     defer label.destroy()
     operations := count.wrap_mul(builds)
-    var sum, start int64
-    sum = 0
-    start = os.monotonic_ns()
+    var sum int64
+    b.start()?
     for round in int64(0)..builds {
         sum = sum.wrap_add(plain(count, round, 0)?)
     }
-    record(label, "grow", operations, sum, start)
+    b.report(label, operations, sum, "grow")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for round in int64(0)..builds {
         sum = sum.wrap_add(plain(count, round, count)?)
     }
-    record(label, "reserved", operations, sum, start)
+    b.report(label, operations, sum, "reserved")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for round in int64(0)..builds {
         sum = sum.wrap_add(small(count, round)?)
     }
-    record(label, "small", operations, sum, start)
+    b.report(label, operations, sum, "small")?
 
     if count <= 8 {
         sum = 0
-        start = os.monotonic_ns()
+        b.start()?
         for round in int64(0)..builds {
             sum = sum.wrap_add(fixed(count, round)?)
         }
-        record(label, "fixed", operations, sum, start)
+        b.report(label, operations, sum, "fixed")?
     }
 
     values := List<int64>.new(count)?
     defer values.destroy()
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for round in int64(0)..builds {
         values.clear()
         for i in int64(0)..count {
@@ -89,14 +88,15 @@ func measure(count, builds int64) Result {
             sum = sum.wrap_add(value)
         }
     }
-    record(label, "reuse", operations, sum, start)
+    b.report(label, operations, sum, "reuse")?
 }
 
-func main() Result {
-    measure(4, 65536)?
-    measure(8, 65536)?
-    measure(9, 65536)?
-    measure(64, 8192)?
-    measure(8192, 128)?
-    measure(1048576, 3)?
+@bench
+func lists(@borrow_mut b Bench) Result {
+    measure(b, 4, 65536)?
+    measure(b, 8, 65536)?
+    measure(b, 9, 65536)?
+    measure(b, 64, 8192)?
+    measure(b, 8192, 128)?
+    measure(b, 1048576, 3)?
 }

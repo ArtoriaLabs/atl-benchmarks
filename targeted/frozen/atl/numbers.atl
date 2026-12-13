@@ -1,4 +1,4 @@
-from bench.common.support.meter import record
+from std.testing import Bench
 
 const costs := {
     0: 1, 1: 13, 2: 4, 3: 0,
@@ -46,7 +46,7 @@ func cost(op int32) int32 {
     return 0
 }
 
-func numbers(batch, passes int64) Result {
+func numbers(@borrow_mut b Bench, batch, passes int64) Result {
     var state uint64 = 125692
     keys := List<int32>.new(batch)?
     defer keys.destroy()
@@ -57,22 +57,22 @@ func numbers(batch, passes int64) Result {
 
     count := keys.len.wrap_mul(passes)
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             sum = sum.wrap_add(int64(cost(key)))
         }
     }
-    record("opcode", "switch", count, sum, start)
+    b.report("opcode", count, sum, "switch")?
 
     expected := sum
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             sum = sum.wrap_add(int64(costs[key]?))
         }
     }
-    record("opcode", "static", count, sum, start)
+    b.report("opcode", count, sum, "static")?
     assert(sum == expected)
 }

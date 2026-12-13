@@ -1,4 +1,4 @@
-from bench.common.support.meter import record
+from std.testing import Bench
 from bench.targeted.frozen.atl.numbers import numbers
 from std.collections.map import Map
 
@@ -57,7 +57,8 @@ func dispatch(name string) int32 {
     return 0
 }
 
-func main() Result {
+@bench
+func commands_by_name(@borrow_mut b Bench) Result {
     var rounds int64 = 32768
     keys := List<@owned string>.new(commands.len)?
     defer keys.destroy()
@@ -69,34 +70,34 @@ func main() Result {
     }
     count := rounds.wrap_mul(keys.len)
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             sum = sum.wrap_add(int64(commands[key]?))
         }
     }
-    record("commands", "static", count, sum, start)
+    b.report("commands", count, sum, "static")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             sum = sum.wrap_add(int64(dynamic[key]?))
         }
     }
-    record("commands", "mutable", count, sum, start)
+    b.report("commands", count, sum, "mutable")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             sum = sum.wrap_add(int64(dispatch(key)))
         }
     }
-    record("commands", "switch", count, sum, start)
+    b.report("commands", count, sum, "switch")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..rounds {
         for key in keys {
             if commands.contains(key) {
@@ -104,15 +105,21 @@ func main() Result {
             }
         }
     }
-    record("commands", "contains", count, sum, start)
+    b.report("commands", count, sum, "contains")?
+}
 
-    probe("uniform", commands.keys(), false)?
-    probe("weighted", commands.keys(), true)?
-    probe("length", impossible.keys(), false)?
-    probe("miss", unrelated.keys(), false)?
-    probe("near", near.keys(), false)?
-    shared_prefix()?
-    numbers(batch, passes)?
+@bench
+func distributions(@borrow_mut b Bench) Result {
+    probe(b, "uniform", commands.keys(), false)?
+    probe(b, "weighted", commands.keys(), true)?
+    probe(b, "length", impossible.keys(), false)?
+    probe(b, "miss", unrelated.keys(), false)?
+    probe(b, "near", near.keys(), false)?
+}
+
+@bench
+func opcodes(@borrow_mut b Bench) Result {
+    numbers(b, batch, passes)?
 }
 
 const (
@@ -242,21 +249,21 @@ func stream(source string[], weighted bool) Result<List<@owned string>> {
     return keys
 }
 
-func probe(label string, source string[], weighted bool) Result {
+func probe(@borrow_mut b Bench, label string, source string[], weighted bool) Result {
     keys := stream(source, weighted)?
     defer keys.destroy()
     count := keys.len.wrap_mul(passes)
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             sum = sum.wrap_add(int64(dispatch(key)))
         }
     }
-    record(label, "switch", count, sum, start)
+    b.report(label, count, sum, "switch")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             if commands.contains(key) {
@@ -264,24 +271,25 @@ func probe(label string, source string[], weighted bool) Result {
             }
         }
     }
-    record(label, "contains", count, sum, start)
+    b.report(label, count, sum, "contains")?
 }
 
-func shared_prefix() Result {
+@bench
+func shared_prefix(@borrow_mut b Bench) Result {
     keys := stream(renders.keys(), false)?
     defer keys.destroy()
     count := keys.len.wrap_mul(passes)
     var sum int64
-    start := os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             sum = sum.wrap_add(int64(render_id(key)))
         }
     }
-    record("prefix", "switch", count, sum, start)
+    b.report("prefix", count, sum, "switch")?
 
     sum = 0
-    start = os.monotonic_ns()
+    b.start()?
     for pass in int64(0)..passes {
         for key in keys {
             if renders.contains(key) {
@@ -289,5 +297,5 @@ func shared_prefix() Result {
             }
         }
     }
-    record("prefix", "contains", count, sum, start)
+    b.report("prefix", count, sum, "contains")?
 }

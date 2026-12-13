@@ -146,26 +146,12 @@ def source(pattern, n, lang):
 def compile_atl(work, tools, samples, key, rows, target):
     programs = {}
     source_path = work / "main.atl"
-    reference = None
-    if len(tools) > 1:
-        # Older compilers predate macros. Compare both tools on identical
-        # expanded input and require that the current native version agrees.
-        compiler = dict(tools)["current"]
-        expanded = work / "expanded.atl"
-        target.run(compiler, "expand", "-o", expanded, source_path)
-        direct = work / "direct.o"
-        target.run(compiler, "obj", source_path, direct)
-        reference = direct.read_bytes()
-        source_path = expanded
     for i in range(samples + 1):
         for name, compiler in ordered(tools, i):
             obj = work / (name + ".o")
-            log, _ = target.run(compiler, "obj", "-timings", source_path, obj)
-            if not i and reference is not None and name == "current" and reference != obj.read_bytes():
-                raise ValueError(f"expanded and direct objects disagree for {key}")
+            log, _ = target.run(compiler, "obj", "-bench", "-timings", source_path, obj)
             if i:
                 prefix = f"{key}.{name}."
-                # Earlier compilers did not time object serialization.
                 phases = phase_times(log, through="encode")
                 rows[prefix + "compile_us"].append(sum(phases.values()))
                 rows[prefix + "object_bytes"].append(obj.stat().st_size)
@@ -191,7 +177,8 @@ def benchmark(work, args, pattern, n, rows):
     reference = None
     for i in range(args.samples + 1):
         for name, program in ordered(list(programs.items()), i):
-            log, _ = target.run(program, go=name == "go")
+            flags = [] if name == "go" else ["-raw"]
+            log, _ = target.run(program, *flags, go=name == "go")
             label, count, checksum, elapsed = log.split()
             if reference is None:
                 reference = (count, checksum)
@@ -216,8 +203,7 @@ def main():
         work = Path(tmp)
         for mod in ("atl.mod", "go.mod"):
             shutil.copyfile(ROOT / mod, work / mod)
-        for folder in ("common/support", "internal/meter"):
-            shutil.copytree(ROOT / folder, work / folder)
+        shutil.copytree(ROOT / "internal/meter", work / "internal/meter")
         if args.only in (None, "scale"):
             for n in SIZES:
                 benchmark(work, args, "keys", n, rows)

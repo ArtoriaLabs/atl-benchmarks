@@ -8,14 +8,15 @@ class Target:
     def __init__(self, darling=False):
         self.darling = darling
 
-    def build_go(self, folder, binary):
+    def build_go(self, folder, binary, *, test=False):
         flags = []
         env = ENV
         if self.darling:
             # Darling maps Go's zero-VM-size DWARF segment over __LINKEDIT.
             flags = ["-ldflags=-w"]
             env = dict(ENV, GOOS="darwin", GOARCH="amd64", CGO_ENABLED="0")
-        run("go", "build", *flags, "-o", binary, ".", cwd=folder, env=env)
+        action = ["test", "-c"] if test else ["build"]
+        run("go", *action, *flags, "-o", binary, ".", cwd=folder, env=env)
 
     def run(self, *args, go=False):
         if not self.darling:
