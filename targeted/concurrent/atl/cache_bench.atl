@@ -1,0 +1,90 @@
+from std.testing import Bench
+from std.collections.safe import ExpiringMap, SafeMap
+from std.time import Duration, Instant, minute
+
+const keys int32 = 4096
+
+func cache_batch(capacity int64) Result<int64> {
+    cache := ExpiringMap<int32, int32>.new(Duration{ns: minute}, capacity: capacity)?
+    defer cache.destroy()
+    for key in 0..keys {
+        cache.set(key, key)?
+    }
+    var sum int64
+    for key in 0..keys {
+        sum = sum.wrap_add(int64(cache.get(key)?))
+    }
+    return sum
+}
+
+@bench
+func growing(@borrow_mut b Bench) Result {
+    for b.loop() {
+        b.checksum = b.checksum.wrap_add(cache_batch(0)?)
+    }
+}
+
+@bench
+func reserved(@borrow_mut b Bench) Result {
+    for b.loop() {
+        b.checksum = b.checksum.wrap_add(cache_batch(int64(keys))?)
+    }
+}
+
+func populate(map SafeMap<int32, int32>) Result<int64> {
+    var won int64
+    for key in 0..keys {
+        if map.insert(key, key)? {
+            won = won.wrap_add(1)
+        }
+    }
+    return won
+}
+
+func contenders() Result<int64> {
+    map := SafeMap<int32, int32>.new(int64(keys))?
+    defer map.destroy()
+    first := Thread.start(populate, map)?
+    @on_error defer first.join_discard()
+    second := Thread.start(populate, map)?
+    @on_error defer second.join_discard()
+    won := populate(map)?
+    won = won.wrap_add(first.join()?)
+    won = won.wrap_add(second.join()?)
+    return won
+}
+
+func serial_batch() Result<int64> {
+    map := SafeMap<int32, int32>.new(int64(keys))?
+    defer map.destroy()
+    won := populate(map)?
+    won = won.wrap_add(populate(map)?)
+    return won.wrap_add(populate(map)?)
+}
+
+@bench
+func serial(@borrow_mut b Bench) Result {
+    for b.loop() {
+        b.checksum = b.checksum.wrap_add(serial_batch()?)
+    }
+}
+
+@bench
+func contended(@borrow_mut b Bench) Result {
+    for b.loop() {
+        b.checksum = b.checksum.wrap_add(contenders()?)
+    }
+}
+
+@bench
+func clock(@borrow_mut b Bench) Result {
+    for b.loop() {
+        start := Instant.now()
+        for i in 0..8192 {
+            if start.elapsed().ns < 0 {
+                return_err "monotonic clock moved backwards"
+            }
+        }
+        b.checksum = b.checksum.wrap_add(8192)
+    }
+}

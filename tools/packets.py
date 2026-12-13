@@ -7,6 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import compiler_meter
+from batches import compare
 from measure import ENV, EXE, ROOT, absolute, ordered, phase_times, positive, run, save
 from target import Target
 
@@ -80,29 +81,32 @@ func main() {{
 
 
 def catalog(args, work, rows):
-    for lang in ("atl", "go"):
-        declarations(work / lang, lang, args.records)
+    builds = [("atl", "atl", args.atl), ("go", "go", "go")]
+    if args.baseline:
+        builds.append(("before", "atl", args.baseline))
+    for label, lang, _ in builds:
+        declarations(work / label, lang, args.records)
     meter = compiler_meter(args.atl, args.src, work / "meter", Target())
     seed = secrets.randbelow(1 << 29)
     for variant in ("one", "all"):
         for iteration in range(args.samples + 1):
             seed += 1
-            for lang in ordered(["atl", "go"], iteration):
-                folder = work / lang
+            for label, lang, compiler in ordered(builds, iteration):
+                folder = work / label
                 source = folder / f"main.{lang}"
                 source.write_text(entry(lang, variant == "all", seed))
                 binary = folder / ("program" + EXE)
                 if lang == "atl":
-                    cmd = [args.atl, "build", "-release", "-timings", "-cache", work / "cache"]
+                    cmd = [compiler, "build", "-release", "-timings", "-cache", folder / "cache"]
                 else:
-                    cmd = ["go", "build", "-ldflags=-s -w"]
+                    cmd = [compiler, "build", "-ldflags=-s -w"]
                 cmd.extend(["-o", binary, "."])
                 log, changed = run(*cmd, cwd=folder)
                 _, cached = run(*cmd, cwd=folder)
                 if int(run(binary)[0]) != seed:
-                    raise ValueError(f"wrong output for {lang} {variant}")
+                    raise ValueError(f"wrong output for {label} {variant}")
                 if iteration:
-                    key = f"{variant}.{lang}"
+                    key = f"{variant}.{label}"
                     rows[key + ".changed_ms"].append(changed)
                     rows[key + ".cached_ms"].append(cached)
                     rows[key + ".bytes"].append(binary.stat().st_size)
@@ -130,64 +134,21 @@ def go_bench(work, v2):
     return out
 
 
-def go_results(log):
-    for line in log.splitlines():
-        if not line.startswith("Benchmark"):
-            continue
-        label, n, *cells = line.split()
-        name = "json_" + label.split("-")[0].removeprefix("Benchmark").lower()
-        data = dict(zip(cells[1::2], map(float, cells[::2]), strict=True))
-        yield name, int(n), int(data["checksum"]), data["ns/op"], data["allocs/op"], data["B/op"]
-
-
-def atl_results(log):
-    for line in log.splitlines():
-        name, n, checksum, ns, *heap = line.split("\t")
-        calls, size = [int(c) / int(n) for c in heap] if heap else (None, None)
-        yield name, int(n), int(checksum), int(ns) / int(n), calls, size
-
-
 def codecs(args, work, rows):
-    commands = {}
-    for version in ("go", "go2"):
-        binary = go_bench(work, version == "go2")
-        commands[version] = [binary, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]
-    for lang in ("atl", "mem"):
-        out = work / (lang + "-bench" + EXE)
-        flags = ["-mem"] if lang == "mem" else []
-        run(args.atl, "bench", "-c", *flags, "-cache", work / "cache",
-            "-o", out, TOPIC / "atl" / "packet_bench.atl")
-        commands[lang] = [out, "-raw", "-n", str(args.n)]
+    programs = {"go": go_bench(work, False), "go2": go_bench(work, True)}
+    names = {"Decode": "json_decode", "Encode": "json_encode"}
     expected = {
         "json_decode": 123457381, "json_encode": 124,
         "protobuf_decode": 123457381, "protobuf_encode": 44,
         "binary_decode": 123457381, "binary_encode": 103,
     }
-    for iteration in range(args.samples + 1):
-        for lang, command in ordered(list(commands.items()), iteration):
-            if lang == "mem" and iteration:
-                continue
-            output, _ = run(*command)
-            go = lang.startswith("go")
-            results = go_results(output) if go else atl_results(output)
-            seen = set()
-            for name, n, checksum, ns, calls, size in results:
-                if name in seen or n != args.n or checksum != expected[name] * n or ns <= 0:
-                    raise ValueError(f"invalid {lang} sample: {output}")
-                seen.add(name)
-                key = name + "." + ("atl" if lang == "mem" else lang)
-                if iteration:
-                    rows[key + ".ns"].append(ns)
-                if calls is not None and (iteration or lang == "mem"):
-                    rows[key + ".requests"].append(calls)
-                    rows[key + ".bytes"].append(size)
-            if len(seen) != (2 if go else len(expected)):
-                raise ValueError(f"incomplete results for {lang}: {output}")
+    compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", type=absolute, required=True)
+    parser.add_argument("--baseline", type=absolute, help="previous compiler and runtime for the same inputs")
     parser.add_argument("--src", type=absolute, default=ROOT.parent / "src")
     parser.add_argument("--out", type=absolute, required=True)
     parser.add_argument("--records", type=positive, default=5500)
