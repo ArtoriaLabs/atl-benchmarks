@@ -1,4 +1,4 @@
-from bench.inputs import pattern
+from bench.common.support.inputs import pattern
 
 // Compare binary digests by default. Add -D HEX to include string formatting
 // and ownership. Each row is algorithm, input bytes, calls, ns and checksum.

@@ -1,6 +1,6 @@
 // Run with a fresh directory under .local-tmp, then build that directory
 // repeatedly with -timings. Every file contributes to the final checksum.
-from bench.inputs import lengths
+from bench.common.support.inputs import lengths
 from std.fs.path import Path
 
 const groups int64 = 128
