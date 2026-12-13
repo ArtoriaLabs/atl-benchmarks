@@ -28,6 +28,18 @@ func build[K comparable](keys []K, repeat, reserve int) int64 {
 	return total
 }
 
+func rotate[K comparable](table map[K]int64, outgoing, incoming []K) int64 {
+	var removed int64
+	for i, key := range outgoing {
+		if _, ok := table[key]; ok {
+			removed++
+		}
+		delete(table, key)
+		table[clone(incoming[i])] = int64(i)
+	}
+	return removed
+}
+
 func probe[K comparable](label string, keys, other []K, builds, scans int) {
 	n := len(keys)
 	count := int64(n * scans)
@@ -87,15 +99,18 @@ func probe[K comparable](label string, keys, other []K, builds, scans int) {
 	var removed int64
 	start = meter.Start()
 	for range builds {
-		for i, key := range keys {
-			if _, ok := table[key]; ok {
-				removed++
-			}
-			delete(table, key)
-			table[clone(key)] = int64(i)
+		removed += rotate(table, keys, other)
+		removed += rotate(table, other, keys)
+	}
+	meter.Record(label, "churn", inserts*2, removed, start)
+	if removed != inserts*2 || len(table) != n {
+		panic("wrong number of entries after churn")
+	}
+	for i, key := range keys {
+		if value, ok := table[key]; !ok || value != int64(i) {
+			panic("wrong entry after churn")
 		}
 	}
-	meter.Record(label, "churn", inserts, removed, start)
 
 	if n >= 8 {
 		for _, key := range keys[n>>3:] {

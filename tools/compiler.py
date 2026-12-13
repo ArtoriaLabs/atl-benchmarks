@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import compiler_totals
-from measure import EXE, ROOT, ordered, run, save
+from measure import EXE, ROOT, absolute, ordered, positive, run, save
 
 
 def generate(work, language, files, functions):
@@ -96,13 +96,13 @@ def self_compile(args, work, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--atl", required=True, type=lambda x: Path(x).resolve())
-    parser.add_argument("--src", default=ROOT.parent / "src", type=lambda x: Path(x).resolve())
-    parser.add_argument("--baseline", type=lambda x: Path(x).resolve(), help="older tool built from --fixture")
-    parser.add_argument("--fixture", type=lambda x: Path(x).resolve(), help="pinned src tree for self-compilation")
-    parser.add_argument("--samples", type=int, default=9)
-    parser.add_argument("--files", type=int, default=32)
-    parser.add_argument("--functions", type=int, default=64)
+    parser.add_argument("--atl", required=True, type=absolute)
+    parser.add_argument("--src", default=ROOT.parent / "src", type=absolute)
+    parser.add_argument("--baseline", type=absolute, help="older tool built from --fixture")
+    parser.add_argument("--fixture", type=absolute, help="pinned src tree for self-compilation")
+    parser.add_argument("--samples", type=positive, default=9)
+    parser.add_argument("--files", type=positive, default=32)
+    parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
     parser.add_argument("--only", choices=["self", "project"])
     parser.add_argument("--out", type=Path, required=True)

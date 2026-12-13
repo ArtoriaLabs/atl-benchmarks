@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import measured_runtime, split
-from measure import EXE, ROOT, ordered, run, save
+from measure import EXE, ROOT, absolute, ordered, positive, run, save
 
 
 def build(args, work):
@@ -36,6 +36,10 @@ def measure(programs, samples):
     for repeat in range(samples + 1):
         for name in ordered(list(programs), repeat):
             for counting, command in enumerate(programs[name]):
+                # ATL counts runtime requests deterministically. Sample one
+                # instrumented process. Go heap totals vary with GC activity.
+                if counting and name != "go" and repeat != 1:
+                    continue
                 log, _ = run(*command)
                 checksums = {}
                 for line in log.splitlines():
@@ -68,16 +72,18 @@ def measure(programs, samples):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("topic", choices=["maps", "lists", "frozen"])
-    parser.add_argument("--atl", required=True, type=lambda x: Path(x).resolve())
-    parser.add_argument("--src", default=ROOT.parent / "src", type=lambda x: Path(x).resolve())
-    parser.add_argument("--variant", action="append", choices=["grouped", "small", "fixed"], default=[])
-    parser.add_argument("--baseline", type=lambda x: Path(x).resolve())
-    parser.add_argument("--fixture", type=lambda x: Path(x).resolve())
-    parser.add_argument("--samples", type=int, default=7)
+    parser.add_argument("--atl", required=True, type=absolute)
+    parser.add_argument("--src", default=ROOT.parent / "src", type=absolute)
+    parser.add_argument("--variant", action="append", choices=["grouped"], default=[])
+    parser.add_argument("--baseline", type=absolute)
+    parser.add_argument("--fixture", type=absolute)
+    parser.add_argument("--samples", type=positive, default=7)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.baseline and not args.fixture:
         parser.error("--baseline needs --fixture")
+    if args.variant and args.topic != "maps":
+        parser.error("--variant grouped requires maps")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         programs = build(args, Path(scratch))

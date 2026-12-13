@@ -1,4 +1,5 @@
 """Common command runner. Every measured program is a fresh process."""
+import argparse
 import json
 import os
 import platform
@@ -10,6 +11,17 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 EXE = ".exe" if os.name == "nt" else ""
 ENV = dict(os.environ, GOENV="off", GOWORK="off", GOTOOLCHAIN="local", GOFLAGS="-buildvcs=false")
+
+
+def positive(value):
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return n
+
+
+def absolute(path):
+    return Path(path).resolve()
 
 
 def run(*command, cwd=None):

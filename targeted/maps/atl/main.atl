@@ -1,5 +1,5 @@
 #ifdef GROUPED
-from bench.targeted.maps.atl.grouped import GroupedMap as Table
+from std.collections.maps.grouped import GroupedMap as Table
 #else
 from std.collections.map import Map as Table
 #endif
@@ -21,6 +21,19 @@ func build<K>(keys K[], repeat, reserve int64) Result<int64> {
         total = total.wrap_add(construct<K>(keys, reserve)?)
     }
     return total
+}
+
+// Replace the entire key set so tombstones, clusters and rehashes are
+// visible. Reinserting the just-removed key can always reuse its slot.
+func rotate<K>(@borrow_mut table Table<K, int64>, outgoing, incoming K[]) Result<int64> {
+    var removed int64
+    for i, key in outgoing {
+        if table.remove(key)? {
+            removed = removed.wrap_add(1)
+        }
+        table[incoming[i]?]? = i
+    }
+    return removed
 }
 
 func probe<K>(label string, keys, other K[], builds, scans int64) Result {
@@ -79,14 +92,14 @@ func probe<K>(label string, keys, other K[], builds, scans int64) Result {
     var removed int64
     start = os.monotonic_ns()
     for pass in int64(0)..builds {
-        for i, key in keys {
-            if table.remove(key)? {
-                removed = removed.wrap_add(1)
-            }
-            table[key]? = i
-        }
+        removed = removed.wrap_add(rotate<K>(table, keys, other)?)
+        removed = removed.wrap_add(rotate<K>(table, other, keys)?)
     }
-    record(label, "churn", inserts, removed, start)
+    record(label, "churn", inserts.wrap_mul(2), removed, start)
+    assert(removed == inserts.wrap_mul(2) && table.len() == n)
+    for i, key in keys {
+        assert(table[key]? == i)
+    }
 
     if n >= 8 {
         for i in (n >> 3)..n {
@@ -169,7 +182,9 @@ func strings(n, builds, scans int64) Result {
 func main() Result {
     ids(4, 4096, 65536)?
     ids(384, 128, 1024)?
+    ids(16384, 4, 16)?
     ids(24576, 4, 16)?
+    ids(28672, 4, 16)?
     ids(196608, 1, 4)?
     strings(12288, 4, 16)?
 }
