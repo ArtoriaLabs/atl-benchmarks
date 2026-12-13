@@ -1,4 +1,4 @@
-"""Compare native switches over different key distributions and case counts."""
+"""Compare native switches and immutable tables over varied key distributions."""
 import argparse
 import re
 import shutil
@@ -10,15 +10,17 @@ from string import Template
 from measure import EXE, ROOT, absolute, ordered, positive, save
 from target import Target, target_option
 
-
 SIZES = (2, 4, 8, 15, 16, 32, 64, 128, 256, 1024)
 STRINGS = {
     "keys": ("render.", ""),
     "bodies": ("render.", ""),
     "middle": ("event.", ".ready"),
     "prefix": ("engine.scene.materials.renderer.", ""),
+    "contains": ("engine.scene.materials.renderer.", ""),
+    "values": ("engine.scene.materials.renderer.", ""),
     "mixed": ("render.", ""),
 }
+TABLES = (("contains", 1024), ("values", 1024))
 PATTERNS = (
     ("middle", 32), ("prefix", 128), ("mixed", 32),
     ("bodies", 64), ("clusters", 128), ("sparse", 128),
@@ -60,6 +62,18 @@ def integer_keys(pattern, n, atl):
     return keys, f"keys[i] = {expr}"
 
 
+def score(i):
+    return (i * 73 + 91) % 4093 + 1
+
+
+def table(keys, atl):
+    tab = "    " if atl else "\t"
+    lines = ["const entries := {" if atl else "var entries = map[string]int32{"]
+    lines.extend(f"{tab}{key}: {score(i)}," for i, key in enumerate(keys))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def classifier(keys, typ, bodies, atl):
     tab = "    " if atl else "\t"
     lines = ["@pure @noheap"] if atl else []
@@ -70,7 +84,7 @@ def classifier(keys, typ, bodies, atl):
     action = "result =" if bodies else "return"
     for i, key in enumerate(keys):
         lines.append(f"{tab * 2}case {key}:")
-        lines.append(f"{tab * 3}{action} {(i * 73 + 91) % 4093 + 1}")
+        lines.append(f"{tab * 3}{action} {score(i)}")
     lines.append(f"{tab}}}")
     lines.append(tab + ("return result" if bodies else "return 0"))
     lines.append("}")
@@ -88,6 +102,11 @@ def source(pattern, n, lang):
         keys, setup = integer_keys(pattern, n, atl)
     name = f'"{pattern}{n}"'
     if atl:
+        lookup = {
+            "contains": "(entries.contains(key) ? 1 : 0)",
+            "values": "entries[key]?",
+        }.get(pattern, "classify(key)")
+        expected = "1" if pattern == "contains" else "(id.wrap_mul(73).wrap_add(91) % 4093).wrap_add(1)"
         storage = "@owned string" if typ == "string" else typ
         statement = setup.replace("\n", " \\\n")
         definitions = (
@@ -95,15 +114,33 @@ def source(pattern, n, lang):
             f"#define COUNT {n}\n"
             f"#define NAME {name}\n"
             f"#define SETUP(keys, id) {statement}\n"
+            f"#define LOOKUP(key) {lookup}\n"
+            f"#define SCORE(id) {expected}\n"
         )
         content = definitions + template.read_text()
     else:
         imports = '\t"strconv"\n' if typ == "string" else ""
         if pattern == "mixed":
             imports += '\t"strings"\n'
+        expected = "(id*73+91)%4093 + 1"
+        update = "sum += int64(classify(key))"
+        if pattern == "contains":
+            expected = "1"
+            update = """if _, ok := entries[key]; ok {
+                sum++
+            }"""
+        elif pattern == "values":
+            update = """value, ok := entries[key]
+            if !ok {
+                panic("missing benchmark key")
+            }
+            sum += int64(value)"""
         content = Template(template.read_text()).substitute(
-            IMPORTS=imports, ELEMENT=typ, SETUP=setup, COUNT=n, NAME=name
+            IMPORTS=imports, ELEMENT=typ, SETUP=setup, COUNT=n, NAME=name,
+            SCORE=expected, UPDATE=update
         )
+    if pattern in ("contains", "values"):
+        return content + "\n" + table(keys, atl)
     return content + "\n" + classifier(keys, typ, pattern == "bodies", atl)
 
 
@@ -172,7 +209,7 @@ def main():
     parser.add_argument("--baseline", type=absolute)
     parser.add_argument("--samples", type=positive, default=9)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--only", choices=["scale", "patterns"])
+    parser.add_argument("--only", choices=["scale", "patterns", "tables"])
     target_option(parser)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -183,11 +220,14 @@ def main():
             shutil.copyfile(ROOT / mod, work / mod)
         for folder in ("common/support", "internal/meter"):
             shutil.copytree(ROOT / folder, work / folder)
-        if args.only != "patterns":
+        if args.only in (None, "scale"):
             for n in SIZES:
                 benchmark(work, args, "keys", n, rows)
-        if args.only != "scale":
+        if args.only in (None, "patterns"):
             for pattern, n in PATTERNS:
+                benchmark(work, args, pattern, n, rows)
+        if args.only in (None, "tables"):
+            for pattern, n in TABLES:
                 benchmark(work, args, pattern, n, rows)
     save(args.out, rows, args.samples, Target(args.darling))
 

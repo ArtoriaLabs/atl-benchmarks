@@ -13,13 +13,13 @@ func main() {
 		state = state*6364136223846793005 + 1
 		id := int64((state >> 32) % $COUNT)
 		$SETUP
-		expected += (id*73+91)%4093 + 1
+		expected += $SCORE
 	}
 	var sum int64
 	start := meter.Start()
 	for range 16 {
 		for _, key := range keys {
-			sum += int64(classify(key))
+			$UPDATE
 		}
 	}
 	meter.Record($NAME, "hit", int64(len(keys)*16), sum, start)
