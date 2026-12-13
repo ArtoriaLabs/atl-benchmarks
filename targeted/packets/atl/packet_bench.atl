@@ -1,0 +1,91 @@
+from std.testing import Bench
+
+@json @protobuf @binary
+struct Position {
+    @protobuf(1) var x int32
+    @protobuf(2) var y int32
+}
+
+@json @protobuf @binary
+struct Packet {
+    @protobuf(1) var id int64
+    @protobuf(2) var name string
+    @protobuf(3) var active bool
+    @protobuf(4) var point Position
+    @protobuf(5) var values List<int32>
+
+    @readonly
+    func checksum() int64 {
+        return this.id.wrap_add(this.name.len).wrap_add(int64(this.point.y)).wrap_add(this.values.len)
+    }
+}
+
+const payload = `{"id":123456789,"name":"packet-π","active":true,"point":{"x":234,"y":567},"values":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}`
+
+@bench
+func json_decode(@borrow_mut b Bench) Result {
+    for b.loop() {
+        packet := json.decode<Packet>(payload)?
+        b.checksum = b.checksum.wrap_add(packet.checksum())
+        packet.destroy()
+    }
+}
+
+@bench
+func json_encode(@borrow_mut b Bench) Result {
+    packet := json.decode<Packet>(payload)?
+    defer packet.destroy()
+    for b.loop() {
+        text := json.encode(packet)?
+        b.checksum = b.checksum.wrap_add(text.len)
+        text.destroy()
+    }
+}
+
+@bench
+func protobuf_decode(@borrow_mut b Bench) Result {
+    sample := json.decode<Packet>(payload)?
+    defer sample.destroy()
+    wire := protobuf.encode(sample)?
+    defer wire.destroy()
+    for b.loop() {
+        packet := protobuf.decode<Packet>(wire)?
+        b.checksum = b.checksum.wrap_add(packet.checksum())
+        packet.destroy()
+    }
+}
+
+@bench
+func protobuf_encode(@borrow_mut b Bench) Result {
+    packet := json.decode<Packet>(payload)?
+    defer packet.destroy()
+    for b.loop() {
+        wire := protobuf.encode(packet)?
+        b.checksum = b.checksum.wrap_add(wire.len)
+        wire.destroy()
+    }
+}
+
+@bench
+func binary_decode(@borrow_mut b Bench) Result {
+    sample := json.decode<Packet>(payload)?
+    defer sample.destroy()
+    wire := binary.encode(sample)?
+    defer wire.destroy()
+    for b.loop() {
+        packet := binary.decode<Packet>(wire)?
+        b.checksum = b.checksum.wrap_add(packet.checksum())
+        packet.destroy()
+    }
+}
+
+@bench
+func binary_encode(@borrow_mut b Bench) Result {
+    packet := json.decode<Packet>(payload)?
+    defer packet.destroy()
+    for b.loop() {
+        wire := binary.encode(packet)?
+        b.checksum = b.checksum.wrap_add(wire.len)
+        wire.destroy()
+    }
+}
