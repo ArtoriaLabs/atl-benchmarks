@@ -1,0 +1,38 @@
+package main
+
+import (
+	"strconv"
+
+	"bench/internal/meter"
+)
+
+func classify(key string) int32 {
+	switch key {
+@CASES@
+	}
+
+	return 0
+}
+
+func main() {
+	state := uint64(125692)
+	keys := make([]string, 8192)
+	var expected int64
+	for i := range keys {
+		state = state*6364136223846793005 + 1
+		id := int64((state >> 32) % @COUNT@)
+		keys[i] = "render." + strconv.FormatInt(1000+id, 10)
+		expected += (id*73+91)%4093 + 1
+	}
+	var sum int64
+	start := meter.Start()
+	for range 16 {
+		for _, key := range keys {
+			sum += int64(classify(key))
+		}
+	}
+	meter.Record("keys@COUNT@", "hit", int64(len(keys)*16), sum, start)
+	if sum != expected*16 {
+		panic("incorrect switch result")
+	}
+}

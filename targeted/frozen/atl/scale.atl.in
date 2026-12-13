@@ -1,0 +1,31 @@
+from bench.common.support.meter import record
+
+@pure @noheap
+func classify(key string) int32 {
+    switch key {
+@CASES@
+    }
+    return 0
+}
+
+func main() Result {
+    var state uint64 = 125692
+    keys := List<@owned string>.new(8192)?
+    defer keys.destroy()
+    var expected int64
+    for i in 0..8192 {
+        state = state.wrap_mul(6364136223846793005).wrap_add(1)
+        id := int64((state >> 32) % @COUNT@)
+        keys.append_reserved(f"render.{id + 1000}")?
+        expected = expected.wrap_add((id.wrap_mul(73).wrap_add(91) % 4093).wrap_add(1))
+    }
+    var sum int64
+    start := os.monotonic_ns()
+    for pass in 0..16 {
+        for key in keys {
+            sum = sum.wrap_add(int64(classify(key)))
+        }
+    }
+    record("keys@COUNT@", "hit", keys.len.wrap_mul(16), sum, start)
+    assert(sum == expected.wrap_mul(16))
+}
