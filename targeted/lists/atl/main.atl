@@ -1,0 +1,102 @@
+from std.collections.lists.fixed import FixedList
+from std.collections.lists.small import SmallList
+from bench.common.support.meter import record
+
+func plain(count, seed, capacity int64) Result<int64> {
+    values := List<int64>.new(capacity)?
+    defer values.destroy()
+    for i in int64(0)..count {
+        values.append(i ^ seed)?
+    }
+    var sum int64
+    for value in values {
+        sum = sum.wrap_add(value)
+    }
+    return sum
+}
+
+func small(count, seed int64) Result<int64> {
+    values := SmallList<int64, 8>.new()?
+    defer values.destroy()
+    for i in int64(0)..count {
+        values.append(i ^ seed)?
+    }
+    var sum int64
+    for value in values {
+        sum = sum.wrap_add(value)
+    }
+    return sum
+}
+
+@noheap
+func fixed(count, seed int64) Result<int64> {
+    var values FixedList<int64, 8>
+    for i in int64(0)..count {
+        values.append(i ^ seed)?
+    }
+    var sum int64
+    for value in values {
+        sum = sum.wrap_add(value)
+    }
+    return sum
+}
+
+func measure(count, builds int64) Result {
+    label := f"n{count}"
+    defer label.destroy()
+    operations := count.wrap_mul(builds)
+    var sum, start int64
+    sum = 0
+    start = os.monotonic_ns()
+    for round in int64(0)..builds {
+        sum = sum.wrap_add(plain(count, round, 0)?)
+    }
+    record(label, "grow", operations, sum, start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for round in int64(0)..builds {
+        sum = sum.wrap_add(plain(count, round, count)?)
+    }
+    record(label, "reserved", operations, sum, start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for round in int64(0)..builds {
+        sum = sum.wrap_add(small(count, round)?)
+    }
+    record(label, "small", operations, sum, start)
+
+    if count <= 8 {
+        sum = 0
+        start = os.monotonic_ns()
+        for round in int64(0)..builds {
+            sum = sum.wrap_add(fixed(count, round)?)
+        }
+        record(label, "fixed", operations, sum, start)
+    }
+
+    values := List<int64>.new(count)?
+    defer values.destroy()
+    sum = 0
+    start = os.monotonic_ns()
+    for round in int64(0)..builds {
+        values.clear()
+        for i in int64(0)..count {
+            values.append_reserved(i ^ round)?
+        }
+        for value in values {
+            sum = sum.wrap_add(value)
+        }
+    }
+    record(label, "reuse", operations, sum, start)
+}
+
+func main() Result {
+    measure(4, 65536)?
+    measure(8, 65536)?
+    measure(9, 65536)?
+    measure(64, 8192)?
+    measure(8192, 128)?
+    measure(1048576, 3)?
+}

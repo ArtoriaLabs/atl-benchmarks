@@ -1,5 +1,5 @@
 #ifdef GROUPED
-from std.collections.maps.grouped import GroupedMap as Table
+from bench.targeted.maps.atl.grouped import GroupedMap as Table
 #else
 from std.collections.map import Map as Table
 #endif
