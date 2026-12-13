@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from measure import EXE, run
+from measure import EXE
 
 UNIT = 1 << 36
 COUNTERS = """
@@ -25,14 +25,14 @@ def split(total):
     return divmod(total, UNIT)
 
 
-def measured_runtime(atl: Path, source: Path, work: Path):
+def measured_runtime(atl: Path, source: Path, work: Path, target):
     library = work / "stdlib"
     runtime = work / "runtime"
     shutil.copytree(source / "stdlib", library)
     shutil.copytree(source / "runtime", runtime)
     platform = runtime / "platform"
-    host = {"win32": "windows", "linux": "linux", "darwin": "macos"}[sys.platform]
-    heap = platform / ("windows" if host == "windows" else "unix") / "heap.atl"
+    host = "windows" if sys.platform == "win32" else "unix"
+    heap = platform / host / "heap.atl"
     text = heap.read_text(encoding="utf8")
     wrappers = [COUNTERS]
     for name in ("alloc", "resize", "atl_alloc_object"):
@@ -67,12 +67,12 @@ def measured_runtime(atl: Path, source: Path, work: Path):
         text += "\n@export\nfunc atl_monotonic_ns() int64 {\n    return heap_meter()\n}\n"
     clock.write_text(text, encoding="utf8")
     obj = work / "meter.o"
-    run(atl, "obj", "-runtime", runtime, obj, library)
+    target.run(atl, "obj", "-runtime", runtime, obj, library)
     return obj
 
 
-def compiler_totals(atl, source, fixture, work):
-    meter = measured_runtime(atl, source, work)
+def compiler_meter(atl, source, work, target):
+    meter = measured_runtime(atl, source, work, target)
     app = work / "compiler"
     shutil.copytree(source / "compiler", app)
     main = app / "main.atl"
@@ -87,7 +87,12 @@ def compiler_totals(atl, source, fixture, work):
     )
     program = work / ("compiler-meter" + EXE)
     obj = work / "compiler.o"
-    run(atl, "obj", app, obj)
-    run(atl, "link", obj, meter, program)
-    count, _ = run(program, "obj", fixture / "compiler", work / "output.o", fixture / "stdlib")
+    target.run(atl, "obj", app, obj)
+    target.run(atl, "link", obj, meter, program)
+    return program
+
+
+def compiler_totals(atl, source, fixture, work, target):
+    program = compiler_meter(atl, source, work, target)
+    count, _ = target.run(program, "obj", fixture / "compiler", work / "output.o", fixture / "stdlib")
     return split(int(count))

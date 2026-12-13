@@ -5,7 +5,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import measured_runtime, split
-from measure import EXE, ROOT, absolute, ordered, positive, run, save
+from measure import EXE, ROOT, absolute, ordered, positive, save
+from target import Target, target_option
 
 
 VARIANTS = {
@@ -16,29 +17,29 @@ VARIANTS = {
 }
 
 
-def build(args, work):
+def build(args, work, target):
     folder = ROOT / "targeted" / args.topic
     go = work / ("go" + EXE)
-    run("go", "build", "-o", go, ".", cwd=folder / "go")
+    target.build_go(folder / "go", go)
     tools = [(args.atl, args.src, ["current", *VARIANTS[args.topic]])]
     if args.baseline:
         tools.insert(0, (args.baseline, args.fixture, ["baseline"]))
     programs = {"go": ([go], [go, "alloc"])}
     for tool, src, variants in tools:
-        counter = measured_runtime(tool, src, work / (variants[0] + "-src"))
+        counter = measured_runtime(tool, src, work / (variants[0] + "-src"), target)
         for name in variants:
             obj = work / (name + ".o")
             plain = work / (name + EXE)
             counted = work / (name + "-meter" + EXE)
             flags = ["-D", name.upper()] if name in VARIANTS[args.topic] else []
-            run(tool, "obj", *flags, folder / "atl", obj)
-            run(tool, "link", obj, tool.parent / "runtime.o", plain)
-            run(tool, "link", obj, counter, counted)
+            target.run(tool, "obj", *flags, folder / "atl", obj)
+            target.run(tool, "link", obj, tool.parent / "runtime.o", plain)
+            target.run(tool, "link", obj, counter, counted)
             programs[name] = ([plain], [counted])
     return programs
 
 
-def measure(programs, samples):
+def measure(programs, samples, target):
     expected = {}
     rows = defaultdict(list)
     for repeat in range(samples + 1):
@@ -48,7 +49,7 @@ def measure(programs, samples):
                 # instrumented process. Go heap totals vary with GC activity.
                 if counting and name != "go" and repeat != 1:
                     continue
-                log, _ = run(*command)
+                log, _ = target.run(*command, go=name == "go")
                 checksums = {}
                 for line in log.splitlines():
                     label, *data = line.split()
@@ -86,14 +87,16 @@ def main():
     parser.add_argument("--fixture", type=absolute)
     parser.add_argument("--samples", type=positive, default=7)
     parser.add_argument("--out", type=Path, required=True)
+    target_option(parser)
     args = parser.parse_args()
+    target = Target(args.darling)
     if args.baseline and not args.fixture:
         parser.error("--baseline needs --fixture")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
-        programs = build(args, Path(scratch))
-        rows = measure(programs, args.samples)
-    save(args.out, rows, args.samples)
+        programs = build(args, Path(scratch), target)
+        rows = measure(programs, args.samples, target)
+    save(args.out, rows, args.samples, target)
 
 
 if __name__ == "__main__":

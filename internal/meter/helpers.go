@@ -5,9 +5,15 @@ import (
 	"runtime"
 )
 
+func snapshot() (calls, bytes uint64) {
+	var stats runtime.MemStats
+	runtime.ReadMemStats(&stats)
+	return stats.Mallocs, stats.TotalAlloc
+}
+
 func Start() int64 {
 	if allocationPass {
-		runtime.ReadMemStats(&before)
+		startCalls, startBytes = snapshot()
 		return 0
 	}
 
@@ -16,14 +22,13 @@ func Start() int64 {
 
 func Record(label, task string, operations, checksum, start int64) {
 	if allocationPass {
-		var after runtime.MemStats
-		runtime.ReadMemStats(&after)
+		calls, bytes := snapshot()
 		fmt.Println(
 			label+"."+task,
 			operations,
 			checksum,
-			after.Mallocs-before.Mallocs,
-			after.TotalAlloc-before.TotalAlloc,
+			calls-startCalls,
+			bytes-startBytes,
 		)
 		return
 	}

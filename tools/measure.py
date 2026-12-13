@@ -24,10 +24,11 @@ def absolute(path):
     return Path(path).resolve()
 
 
-def run(*command, cwd=None):
+def run(*command, cwd=None, env=ENV, timeout=None):
     start = time.perf_counter_ns()
     child = subprocess.run(
-        command, cwd=cwd, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        command, cwd=cwd, env=env, timeout=timeout,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
     ms = (time.perf_counter_ns() - start) / 1e6
     if child.returncode:
@@ -39,7 +40,7 @@ def ordered(items, repetition):
     return items if repetition % 2 == 0 else reversed(items)
 
 
-def save(path, rows, samples):
+def save(path, rows, samples, target=None):
     result = {
         "host": platform.platform(),
         "go": run("go", "version")[0],
@@ -47,6 +48,8 @@ def save(path, rows, samples):
         "medians": {key: round(median(series), 4) for key, series in rows.items()},
         "raw": rows,
     }
+    if target is not None:
+        result.update(target.metadata())
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
     for key, value in result["medians"].items():
         print(key, value)

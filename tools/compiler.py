@@ -7,7 +7,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import compiler_totals
+from macros import compare_macros
 from measure import EXE, ROOT, absolute, ordered, positive, run, save
+from target import Target, target_option
 
 
 def generate(work, language, files, functions):
@@ -68,6 +70,7 @@ def synthetic(args, work, rows):
 
 
 def self_compile(args, work, rows):
+    target = Target(args.darling)
     fixture = args.fixture or args.src
     tools = [("current", args.atl, args.src)]
     if args.baseline:
@@ -77,7 +80,7 @@ def self_compile(args, work, rows):
             for name, tool, _ in ordered(tools, i):
                 key = f"self.{mode}.{name}"
                 obj = work / (name + ".o")
-                log, elapsed = run(
+                log, elapsed = target.run(
                     tool, "obj", "-" + mode, "-timings", fixture / "compiler", obj, fixture / "stdlib"
                 )
                 if not i:
@@ -89,7 +92,7 @@ def self_compile(args, work, rows):
                         rows[key + "." + phase[1] + "_ms"].append(int(phase[2]) / 1000)
     if not args.skip_meter:
         for name, tool, src in tools:
-            requests, size = compiler_totals(tool, src, fixture, work / name)
+            requests, size = compiler_totals(tool, src, fixture, work / name, target)
             rows[f"self.{name}.requests"].append(requests)
             rows[f"self.{name}.requested_bytes"].append(size)
 
@@ -104,20 +107,27 @@ def main():
     parser.add_argument("--files", type=positive, default=32)
     parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
-    parser.add_argument("--only", choices=["self", "project"])
+    parser.add_argument("--only", choices=["self", "project", "macros"])
     parser.add_argument("--out", type=Path, required=True)
+    target_option(parser)
     args = parser.parse_args()
+    if args.darling and args.only not in ("self", "macros"):
+        parser.error("select --only self or --only macros with --darling")
     if args.baseline and not args.fixture:
         parser.error("--baseline needs --fixture")
     rows = defaultdict(list)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         work = Path(scratch)
-        if args.only != "project":
-            self_compile(args, work, rows)
-        if args.only != "self":
-            synthetic(args, work, rows)
-    save(args.out, rows, args.samples)
+        if args.only == "macros":
+            main = generate(work, "atl", args.files, args.functions)
+            compare_macros(args, work, rows, main.replace("SEED", "2026"))
+        else:
+            if args.only != "project":
+                self_compile(args, work, rows)
+            if args.only != "self":
+                synthetic(args, work, rows)
+    save(args.out, rows, args.samples, Target(args.darling))
 
 
 if __name__ == "__main__":
