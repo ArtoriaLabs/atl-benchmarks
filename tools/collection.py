@@ -8,11 +8,19 @@ from allocations import measured_runtime, split
 from measure import EXE, ROOT, absolute, ordered, positive, run, save
 
 
+VARIANTS = {
+    "maps": ["grouped"],
+    "small-maps": ["fixed", "small"],
+    "lists": [],
+    "frozen": [],
+}
+
+
 def build(args, work):
     folder = ROOT / "targeted" / args.topic
     go = work / ("go" + EXE)
     run("go", "build", "-o", go, ".", cwd=folder / "go")
-    tools = [(args.atl, args.src, ["current", *args.variant])]
+    tools = [(args.atl, args.src, ["current", *VARIANTS[args.topic]])]
     if args.baseline:
         tools.insert(0, (args.baseline, args.fixture, ["baseline"]))
     programs = {"go": ([go], [go, "alloc"])}
@@ -22,7 +30,7 @@ def build(args, work):
             obj = work / (name + ".o")
             plain = work / (name + EXE)
             counted = work / (name + "-meter" + EXE)
-            flags = ["-D", name.upper()] if name in args.variant else []
+            flags = ["-D", name.upper()] if name in VARIANTS[args.topic] else []
             run(tool, "obj", *flags, folder / "atl", obj)
             run(tool, "link", obj, tool.parent / "runtime.o", plain)
             run(tool, "link", obj, counter, counted)
@@ -71,10 +79,9 @@ def measure(programs, samples):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("topic", choices=["maps", "lists", "frozen"])
+    parser.add_argument("topic", choices=VARIANTS)
     parser.add_argument("--atl", required=True, type=absolute)
     parser.add_argument("--src", default=ROOT.parent / "src", type=absolute)
-    parser.add_argument("--variant", action="append", choices=["grouped"], default=[])
     parser.add_argument("--baseline", type=absolute)
     parser.add_argument("--fixture", type=absolute)
     parser.add_argument("--samples", type=positive, default=7)
@@ -82,8 +89,6 @@ def main():
     args = parser.parse_args()
     if args.baseline and not args.fixture:
         parser.error("--baseline needs --fixture")
-    if args.variant and args.topic != "maps":
-        parser.error("--variant grouped requires maps")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         programs = build(args, Path(scratch))

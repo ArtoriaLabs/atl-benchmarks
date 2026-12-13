@@ -1,0 +1,96 @@
+from bench.common.support.meter import record
+#ifdef FIXED
+from std.collections.maps.fixed import FixedMap
+#else
+#ifdef SMALL
+from std.collections.maps.small import SmallMap
+#else
+from std.collections.map import Map
+#endif
+#endif
+
+func build<const N>(keys int64[], seed int64) Result<int64> {
+#ifdef FIXED
+    var table FixedMap<int64, int64, N>
+#else
+#ifdef SMALL
+    table := SmallMap<int64, int64, 8>.new()?
+#else
+    table := Map<int64, int64>.new()?
+#endif
+    defer table.destroy()
+#endif
+    for i, key in keys {
+        table[key]? = i ^ seed
+    }
+    return table.len
+}
+
+func measure<const N>(n, rounds int64) Result {
+    label := f"n{n}"
+    defer label.destroy()
+    var ids int64[N]
+    for i in int64(0)..n {
+        ids[i]? = i.wrap_mul(32771)
+    }
+    keys := ids.prefix(n)
+    count := n.wrap_mul(rounds)
+    var sum int64
+    start := os.monotonic_ns()
+    for pass in int64(0)..rounds {
+        sum = sum.wrap_add(build<N>(keys, pass)?)
+    }
+    record(label, "build", count, sum, start)
+
+#ifdef FIXED
+    var table FixedMap<int64, int64, N>
+#else
+#ifdef SMALL
+    table := SmallMap<int64, int64, 8>.new()?
+#else
+    table := Map<int64, int64>.new()?
+#endif
+    defer table.destroy()
+#endif
+    for i, key in keys {
+        table[key]? = i
+    }
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..rounds {
+        for key in keys {
+            sum = sum.wrap_add(table[key]?)
+        }
+    }
+    record(label, "hit", count, sum, start)
+
+    sum = 0
+    start = os.monotonic_ns()
+    for pass in int64(0)..rounds {
+        for key in keys {
+            if table.find(key.wrap_add(1))? == null {
+                sum = sum.wrap_add(1)
+            }
+        }
+    }
+    record(label, "miss", count, sum, start)
+
+    start = os.monotonic_ns()
+    for pass in int64(0)..rounds {
+        for i, key in keys {
+            table[key]? = i ^ pass
+        }
+    }
+    record(label, "update", count, table.len, start)
+    for i, key in keys {
+        assert(table[key]? == (i ^ rounds.wrap_sub(1)))
+    }
+}
+
+func main() Result {
+    measure<8>(2, 131072)?
+    measure<8>(4, 65536)?
+    measure<8>(8, 32768)?
+    measure<16>(9, 32768)?
+    measure<64>(64, 4096)?
+}
