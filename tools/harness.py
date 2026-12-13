@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Measure loop overhead against counted batches with the same observable results."""
 import argparse
 import tempfile

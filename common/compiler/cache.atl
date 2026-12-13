@@ -1,3 +1,6 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
 // Run with a fresh directory under .local-tmp, then build that directory
 // repeatedly with -timings. Every file contributes to the final checksum.
 from bench.common.support.inputs import lengths

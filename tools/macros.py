@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Measure preprocessing overhead on programs with identical release objects."""
 from allocations import compiler_meter
 from measure import ordered, phase_times

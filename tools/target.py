@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Build the Go comparison on the host, run both programs on the same target."""
 from pathlib import Path
 

@@ -1,3 +1,6 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
 package main
 
 func mix(input uint64) uint64 {

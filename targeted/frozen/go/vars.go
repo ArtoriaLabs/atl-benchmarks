@@ -1,3 +1,6 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
 package main
 
 var commands = map[string]int32{

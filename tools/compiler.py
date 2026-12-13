@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Compare native builds on a common synthetic project and real ATL compiler sources."""
 import argparse
 import secrets
@@ -20,7 +23,9 @@ def generate(work, language, files, functions):
     else:
         (folder / "go.mod").write_text("module sample\n\ngo 1.24\n")
     source = ROOT / "targeted" / "compiler" / language / ("step.atl" if atl else "helpers_step.go")
-    step = source.read_text().removeprefix("package main\n").strip()
+    # Only the function body belongs in the repeated template.
+    text = source.read_text()
+    step = text[text.index("func mix("):].strip()
     prefix = "" if atl else "package main\n\n"
     body = ""
     for n in range(files):

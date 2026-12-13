@@ -2,39 +2,41 @@
 
 ## Compiler building itself
 
-ATL `43c5da4` compiled its own sources to a native object with caching off.
-Medians of 13 native runs and nine for macOS under Darling. Wall time
-includes launch and output. The Darling figures exclude launcher time.
-Heap totals cover one release build with allocation counting enabled.
+ATL `1298937`, no object cache. Medians of 13 native runs and nine under
+Darling. Wall time includes launch and output. ± is median absolute deviation
+for the current build. Darling columns omit launcher time. Phases and heap
+requests are for release builds, with a separate allocation-counting pass.
 
 | Metric | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Release wall, ms | 108.4 | 307.7 | — |
-| Debug wall, ms | 108.3 | 324.7 | — |
-| Release load + parse, ms | 36.3 | 83.0 | 133.3 |
-| Release resolve, ms | 2.8 | 12.4 | 13.5 |
-| Release analysis + AMD64, ms | 47.7 | 173.4 | 179.7 |
-| Release encode, ms | 6.4 | 27.7 | 26.9 |
-| Release object writer, ms | 0.40 | 3.12 | 2.91 |
-| Heap requests | 3,520 | 3,468 | 3,466 |
-| Requested MiB | 80.8 | 80.9 | 80.7 |
+| Release wall, ms | 113.6 ± 0.5 | 342.9 ± 9.7 | — |
+| Debug wall, ms | 118.9 ± 4.5 | 360.6 ± 9.7 | — |
+| Load + parse, ms | 39.6 | 90.5 | 182.4 |
+| Resolve, ms | 3.1 | 15.4 | 16.8 |
+| Analyze + x64, ms | 44.4 | 172.8 | 208.2 |
+| Optimize, ms | 3.8 | 12.8 | 13.8 |
+| Encode, ms | 6.6 | 27.9 | 31.5 |
+| Serialize object, ms | 0.4 | 3.6 | 3.9 |
+| Heap requests | 3,649 | 3,597 | 3,595 |
+| Requested MiB | 93.2 | 93.2 | 93.1 |
+| Release object, bytes | 1,212,424 | 1,398,248 | 1,118,024 |
 
 ## Fixed compiler sources
 
-Both compilers build the same `9e678f0` sources, **9e678f0 → 43c5da4**.
-Medians over 13 paired builds on Windows and Linux, seven under Darling.
-Object sizes include the new benchmark command on both sides.
+Both tools compile `v0.0.4` in alternating order. **v0.0.4 → 1298937**.
+The older timer grouped optimization and analysis, so only comparable
+phases are shown.
 
 | Metric | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Release wall, ms | 106.9 → 107.5 | 308.6 → 297.3 | — |
-| Debug wall, ms | 110.4 → 108.8 | 380.4 → 371.8 | — |
-| Release load + parse, ms | 35.9 → 35.5 | 84.1 → 83.4 | 147.7 → 139.3 |
-| Release analysis + AMD64, ms | 46.8 → 46.8 | 167.6 → 165.1 | 193.8 → 187.4 |
-| Release encode, ms | 6.4 → 6.4 | 26.8 → 26.7 | 26.9 → 30.3 |
-| Heap requests | 3,504 → 3,504 | 3,452 → 3,452 | 3,449 → 3,449 |
-| Requested MiB | 80.9 → 80.9 | 80.9 → 80.9 | 80.7 → 80.7 |
-| Release object, bytes | 1,162,463 → 1,160,847 | 1,338,224 → 1,336,608 | 1,070,848 → 1,069,232 |
+| Release wall, ms | 106.5 → 110.6 ± 3.4 | 312.9 → 317.4 ± 10.6 | — |
+| Debug wall, ms | 109.1 → 110.7 ± 1.3 | 340.3 → 349.6 ± 8.9 | — |
+| Load + parse, ms | 36.1 → 36.4 | 83.9 → 83.7 | 154.1 → 164.1 |
+| Resolve, ms | 2.8 → 3.0 | 13.9 → 14.1 | 14.9 → 16.1 |
+| Encode, ms | 6.6 → 6.5 | 27.2 → 27.7 | 29.4 → 29.4 |
+| Heap requests | 3,521 → 3,521 | 3,469 → 3,469 | 3,466 → 3,466 |
+| Requested MiB | 81.0 → 81.0 | 81.0 → 81.0 | 80.8 → 80.8 |
+| Release object, bytes | 1,162,323 → 1,162,323 | 1,338,104 → 1,338,104 | 1,070,624 → 1,070,624 |
 
 ## Error propagation and short-circuit branches
 

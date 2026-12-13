@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Measure a growing TTL cache, a reserved cache and a three-way insert race."""
 import argparse
 import tempfile

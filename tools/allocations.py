@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Build the compiler as a library with ATL's allocation-counting runtime."""
 import os
 import shutil

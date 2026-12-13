@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Compare native switches and immutable tables over varied key distributions."""
 import argparse
 import shutil

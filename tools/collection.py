@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Measure matching workloads in ATL and Go. Fail on disagreeing checksums."""
 import argparse
 import tempfile

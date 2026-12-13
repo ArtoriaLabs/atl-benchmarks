@@ -1,3 +1,6 @@
+# Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+# SPDX-License-Identifier: MIT
+
 """Compare typed JSON codecs and the cost of a large packet catalog."""
 import argparse
 import json
