@@ -1,22 +1,14 @@
 from bench.common.support.meter import record
 
-@pure @noheap
-func classify(key @TYPE@) int32 {
-    switch key {
-@CASES@
-    }
-    return 0
-}
-
 func main() Result {
     var state uint64 = 125692
-    keys := List<@ELEMENT@>.new(8192)?
+    keys := List<ELEMENT>.new(8192)?
     defer keys.destroy()
     var expected int64
     for i in 0..8192 {
         state = state.wrap_mul(6364136223846793005).wrap_add(1)
-        id := int64((state >> 32) % @COUNT@)
-        @SETUP@
+        id := int64((state >> 32) % COUNT)
+        SETUP(keys, id)
         expected = expected.wrap_add((id.wrap_mul(73).wrap_add(91) % 4093).wrap_add(1))
     }
     var sum int64
@@ -26,6 +18,6 @@ func main() Result {
             sum = sum.wrap_add(int64(classify(key)))
         }
     }
-    record("@NAME@", "hit", keys.len.wrap_mul(16), sum, start)
+    record(NAME, "hit", keys.len.wrap_mul(16), sum, start)
     assert(sum == expected.wrap_mul(16))
 }

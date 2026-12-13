@@ -1,26 +1,18 @@
 package main
 
 import (
-@IMPORTS@
+$IMPORTS
 	"bench/internal/meter"
 )
 
-func classify(key @TYPE@) int32 {
-	switch key {
-@CASES@
-	}
-
-	return 0
-}
-
 func main() {
 	state := uint64(125692)
-	keys := make([]@ELEMENT@, 8192)
+	keys := make([]$ELEMENT, 8192)
 	var expected int64
 	for i := range keys {
 		state = state*6364136223846793005 + 1
-		id := int64((state >> 32) % @COUNT@)
-		@SETUP@
+		id := int64((state >> 32) % $COUNT)
+		$SETUP
 		expected += (id*73+91)%4093 + 1
 	}
 	var sum int64
@@ -30,7 +22,7 @@ func main() {
 			sum += int64(classify(key))
 		}
 	}
-	meter.Record("@NAME@", "hit", int64(len(keys)*16), sum, start)
+	meter.Record($NAME, "hit", int64(len(keys)*16), sum, start)
 	if sum != expected*16 {
 		panic("incorrect switch result")
 	}

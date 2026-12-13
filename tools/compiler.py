@@ -59,6 +59,7 @@ def synthetic(args, work, rows):
                 key = f"project.{mode}.{lang}"
                 _, fresh = run(*command, cwd=folder)
                 _, cached = run(*command, cwd=folder)
+                _, warm = run(*command, cwd=folder)
                 value = int(run(out, cwd=folder)[0])
                 if expected is not None and value != expected:
                     raise ValueError(f"output mismatch for seed {seed + i}")
@@ -66,6 +67,7 @@ def synthetic(args, work, rows):
                 if i:
                     rows[key + ".changed_ms"].append(fresh)
                     rows[key + ".cached_ms"].append(cached)
+                    rows[key + ".warm_ms"].append(warm)
                     rows[key + ".bytes"].append(out.stat().st_size)
 
 

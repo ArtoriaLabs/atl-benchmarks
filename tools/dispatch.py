@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+from string import Template
 
 from measure import EXE, ROOT, absolute, ordered, positive, save
 from target import Target, target_option
@@ -13,11 +14,15 @@ from target import Target, target_option
 SIZES = (2, 4, 8, 15, 16, 32, 64, 128, 256, 1024)
 STRINGS = {
     "keys": ("render.", ""),
+    "bodies": ("render.", ""),
     "middle": ("event.", ".ready"),
     "prefix": ("engine.scene.materials.renderer.", ""),
     "mixed": ("render.", ""),
 }
-PATTERNS = (("middle", 32), ("prefix", 128), ("mixed", 32), ("clusters", 128), ("sparse", 128))
+PATTERNS = (
+    ("middle", 32), ("prefix", 128), ("mixed", 32),
+    ("bodies", 64), ("clusters", 128), ("sparse", 128),
+)
 
 
 def string_keys(pattern, n, atl):
@@ -55,44 +60,73 @@ def integer_keys(pattern, n, atl):
     return keys, f"keys[i] = {expr}"
 
 
+def classifier(keys, typ, bodies, atl):
+    tab = "    " if atl else "\t"
+    lines = ["@pure @noheap"] if atl else []
+    lines.append(f"func classify(key {typ}) int32 {{")
+    if bodies:
+        lines.append(f"{tab}var result int32")
+    lines.append(f"{tab}switch key {{")
+    action = "result =" if bodies else "return"
+    for i, key in enumerate(keys):
+        lines.append(f"{tab * 2}case {key}:")
+        lines.append(f"{tab * 3}{action} {(i * 73 + 91) % 4093 + 1}")
+    lines.append(f"{tab}}}")
+    lines.append(tab + ("return result" if bodies else "return 0"))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def source(pattern, n, lang):
     template = ROOT / "targeted" / "frozen" / lang / f"scale.{lang}.in"
     atl = lang == "atl"
-    indent = "    " if atl else "\t"
     if pattern in STRINGS:
         typ = "string"
         keys, setup = string_keys(pattern, n, atl)
     else:
         typ = "int64"
         keys, setup = integer_keys(pattern, n, atl)
-    labels = [
-        f"{indent * 2}case {key}:\n{indent * 3}return {(i*73+91) % 4093 + 1}"
-        for i, key in enumerate(keys)
-    ]
-    imports = '\t"strconv"\n' if typ == "string" else ""
-    if pattern == "mixed":
-        imports += '\t"strings"\n'
-    replacements = {
-        "CASES": "\n".join(labels),
-        "TYPE": typ,
-        "ELEMENT": "@owned string" if atl and typ == "string" else typ,
-        "SETUP": setup,
-        "IMPORTS": imports,
-        "COUNT": str(n),
-        "NAME": f"{pattern}{n}",
-    }
-    content = template.read_text()
-    for name, value in replacements.items():
-        content = content.replace(f"@{name}@", value)
-    return content
+    name = f'"{pattern}{n}"'
+    if atl:
+        storage = "@owned string" if typ == "string" else typ
+        statement = setup.replace("\n", " \\\n")
+        definitions = (
+            f"#define ELEMENT {storage}\n"
+            f"#define COUNT {n}\n"
+            f"#define NAME {name}\n"
+            f"#define SETUP(keys, id) {statement}\n"
+        )
+        content = definitions + template.read_text()
+    else:
+        imports = '\t"strconv"\n' if typ == "string" else ""
+        if pattern == "mixed":
+            imports += '\t"strings"\n'
+        content = Template(template.read_text()).substitute(
+            IMPORTS=imports, ELEMENT=typ, SETUP=setup, COUNT=n, NAME=name
+        )
+    return content + "\n" + classifier(keys, typ, pattern == "bodies", atl)
 
 
 def compile_atl(work, tools, samples, key, rows, target):
     programs = {}
+    source_path = work / "main.atl"
+    reference = None
+    if len(tools) > 1:
+        # Older compilers predate macros. Compare both tools on identical
+        # expanded input and require that the current native version agrees.
+        compiler = dict(tools)["current"]
+        expanded = work / "expanded.atl"
+        target.run(compiler, "expand", "-o", expanded, source_path)
+        direct = work / "direct.o"
+        target.run(compiler, "obj", source_path, direct)
+        reference = direct.read_bytes()
+        source_path = expanded
     for i in range(samples + 1):
         for name, compiler in ordered(tools, i):
             obj = work / (name + ".o")
-            log, _ = target.run(compiler, "obj", "-timings", work / "main.atl", obj)
+            log, _ = target.run(compiler, "obj", "-timings", source_path, obj)
+            if not i and reference is not None and name == "current" and reference != obj.read_bytes():
+                raise ValueError(f"expanded and direct objects disagree for {key}")
             if i:
                 prefix = f"{key}.{name}."
                 phases = re.findall(r"^.+?\s+(\d+) us$", log, re.MULTILINE)
