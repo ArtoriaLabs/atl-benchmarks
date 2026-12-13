@@ -179,4 +179,20 @@ func textKeys(n, builds, scans int) {
 		}
 	}
 	meter.Record("intern", "hit", int64(n*scans), sum, start)
+
+	var missed int64
+	start = meter.Start()
+	for range scans {
+		for _, key := range other {
+			if index[key] == 0 {
+				missed++
+			}
+		}
+	}
+	meter.Record("intern", "miss", int64(n*scans), missed, start)
+	for i, key := range names {
+		if index[key] != int64(i+1) {
+			panic("wrong interned ID")
+		}
+	}
 }

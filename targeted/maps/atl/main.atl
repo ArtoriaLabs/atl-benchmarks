@@ -177,6 +177,21 @@ func strings(n, builds, scans int64) Result {
         }
     }
     record("intern", "hit", n.wrap_mul(scans), sum, start)
+
+    var missed int64
+    start = os.monotonic_ns()
+    for pass in int64(0)..scans {
+        for key in other {
+            if !index.find(key)? {
+                missed = missed.wrap_add(1)
+            }
+        }
+    }
+    record("intern", "miss", n.wrap_mul(scans), missed, start)
+    for i, key in names {
+        id := index.find(key)?
+        assert(id == i.wrap_add(1) && index.key(id)? == key && index.value(id)? == i)
+    }
 }
 
 func main() Result {
