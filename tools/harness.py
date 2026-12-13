@@ -23,9 +23,11 @@ def go_results(log):
         yield name, int(n), int(metrics["checksum"]), metrics["ns/op"]
 
 
-def atl_results(log):
+def atl_results(log, *, counted):
     for line in log.splitlines():
-        name, n, checksum, elapsed, *heap = line.split()
+        name, n, checksum, elapsed, *heap = line.split("\t")
+        if len(heap) != (2 if counted else 0):
+            raise ValueError(f"unexpected benchmark columns: {line}")
         if any(map(int, heap)):
             raise ValueError(f"unexpected ATL heap traffic: {line}")
         yield name, int(n), int(checksum), int(elapsed) / int(n)
@@ -34,15 +36,17 @@ def atl_results(log):
 def measure(args, work, target):
     folder = ROOT / "targeted" / "harness"
     go = work / ("go" + EXE)
-    target.build_go(folder / "go", go, test=True)
+    target.build_go(folder / "go", go)
     commands = {"go": [go, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]}
     for name, tool in (("current", args.atl), ("baseline", args.baseline), ("mem", args.atl)):
         if not tool:
             continue
         binary = work / (name + EXE)
         flags = ["-mem"] if name == "mem" else []
-        target.run(tool, "bench", "-c", *flags, "-D", f"ROUNDS={args.n}", "-cache", work / "cache",
-                   "-o", binary, folder / "atl" / "loop_bench.atl")
+        target.run(
+            tool, "bench", "-c", *flags, "-D", f"ROUNDS={args.n}", "-cache", work / "cache",
+            "-o", binary, folder / "atl" / "loop_bench.atl",
+        )
         commands[name] = [binary, "-raw", "-n", str(args.n)]
 
     rows = defaultdict(list)
@@ -52,7 +56,7 @@ def measure(args, work, target):
             if language == "mem" and repeat:
                 continue
             log, _ = target.run(*cmd, go=language == "go")
-            records = go_results(log) if language == "go" else atl_results(log)
+            records = go_results(log) if language == "go" else atl_results(log, counted=language == "mem")
             seen = set()
             for case, n, checksum, ns in records:
                 op = case.split("_")[0]
@@ -75,7 +79,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     target_option(parser)
     args = parser.parse_args()
-    target = Target(args.darling)
+    target = Target(args.darling, go_test=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         rows = measure(args, Path(scratch), target)

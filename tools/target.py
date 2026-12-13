@@ -5,17 +5,22 @@ from measure import ENV, run
 
 
 class Target:
-    def __init__(self, darling=False):
+    def __init__(self, darling=False, *, go_test=False):
         self.darling = darling
+        self.go_test = go_test
 
-    def build_go(self, folder, binary, *, test=False):
+    def build_go(self, folder, binary):
         flags = []
         env = ENV
         if self.darling:
             # Darling maps Go's zero-VM-size DWARF segment over __LINKEDIT.
             flags = ["-ldflags=-w"]
             env = dict(ENV, GOOS="darwin", GOARCH="amd64", CGO_ENABLED="0")
-        action = ["test", "-c"] if test else ["build"]
+            if self.go_test:
+                # Go 1.27.1 faults in the forced GC before testing.B starts
+                # under Darling. Its other collector completes the same cases.
+                env["GOEXPERIMENT"] = "nogreenteagc"
+        action = ["test", "-c"] if self.go_test else ["build"]
         run("go", *action, *flags, "-o", binary, ".", cwd=folder, env=env)
 
     def run(self, *args, go=False):
@@ -34,9 +39,12 @@ class Target:
     def metadata(self):
         if not self.darling:
             return {}
+        flags = "-ldflags=-w GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1"
+        if self.go_test:
+            flags += " GOEXPERIMENT=nogreenteagc"
         return {
             "target": "Darling " + self.run("/usr/bin/uname", "-sr")[0],
-            "go_flags": "-ldflags=-w GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1",
+            "go_flags": flags,
         }
 
 

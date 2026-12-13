@@ -2,41 +2,39 @@
 
 ## Compiler building itself
 
-ATL `8b540f2` compiled its own sources to a native object with caching off.
+ATL `43c5da4` compiled its own sources to a native object with caching off.
 Medians of 13 native runs and nine for macOS under Darling. Wall time
 includes launch and output. The Darling figures exclude launcher time.
 Heap totals cover one release build with allocation counting enabled.
 
 | Metric | Windows | Linux | Darling |
 | --- | ---: | ---: | ---: |
-| Release wall, ms | 118.1 | 310.3 | — |
-| Debug wall, ms | 108.1 | 338.3 | — |
-| Release load + parse, ms | 37.6 | 81.6 | 135.5 |
-| Release resolve, ms | 3.0 | 13.0 | 12.8 |
-| Release analysis + AMD64, ms | 52.2 | 176.2 | 172.4 |
-| Release encode, ms | 7.3 | 26.3 | 25.2 |
-| Release object writer, ms | 0.41 | 3.28 | 2.59 |
-| Heap requests | 3,468 | 3,416 | 3,414 |
-| Requested MiB | 81.8 | 81.9 | 81.7 |
+| Release wall, ms | 108.4 | 307.7 | — |
+| Debug wall, ms | 108.3 | 324.7 | — |
+| Release load + parse, ms | 36.3 | 83.0 | 133.3 |
+| Release resolve, ms | 2.8 | 12.4 | 13.5 |
+| Release analysis + AMD64, ms | 47.7 | 173.4 | 179.7 |
+| Release encode, ms | 6.4 | 27.7 | 26.9 |
+| Release object writer, ms | 0.40 | 3.12 | 2.91 |
+| Heap requests | 3,520 | 3,468 | 3,466 |
+| Requested MiB | 80.8 | 80.9 | 80.7 |
 
 ## Fixed compiler sources
 
-Both compilers build the same `286ee9b` compiler and standard library
-sources. Medians over nine builds, **286ee9b → 8b540f2**.
+Both compilers build the same `9e678f0` sources, **9e678f0 → 43c5da4**.
+Medians over 13 paired builds on Windows and Linux, seven under Darling.
+Object sizes include the new benchmark command on both sides.
 
-| Metric | Windows | Linux |
-| --- | ---: | ---: |
-| Release wall, ms | 128.1 → 94.7 | 316.3 → 236.4 |
-| Debug wall, ms | 135.2 → 104.7 | 343.6 → 266.0 |
-| Release load + parse, ms | 40.5 → 30.2 | 86.3 → 67.1 |
-| Release resolve, ms | 6.7 → 2.3 | 22.3 → 9.7 |
-| Release analysis + AMD64, ms | 55.7 → 41.3 | 163.8 → 130.3 |
-| Release encode, ms | 8.5 → 5.6 | 30.9 → 21.5 |
-| Heap requests | 12,795 → 2,935 | 12,696 → 2,884 |
-| Requested MiB | 105.6 → 69.7 | 105.3 → 69.2 |
-
-Under Darling, ATL took 111.2 / 11.1 / 142.8 / 20.3 ms for the same four
-release phases. It made 2,881 requests totaling 69.0 MiB. Shell startup is excluded.
+| Metric | Windows | Linux | Darling |
+| --- | ---: | ---: | ---: |
+| Release wall, ms | 106.9 → 107.5 | 308.6 → 297.3 | — |
+| Debug wall, ms | 110.4 → 108.8 | 380.4 → 371.8 | — |
+| Release load + parse, ms | 35.9 → 35.5 | 84.1 → 83.4 | 147.7 → 139.3 |
+| Release analysis + AMD64, ms | 46.8 → 46.8 | 167.6 → 165.1 | 193.8 → 187.4 |
+| Release encode, ms | 6.4 → 6.4 | 26.8 → 26.7 | 26.9 → 30.3 |
+| Heap requests | 3,504 → 3,504 | 3,452 → 3,452 | 3,449 → 3,449 |
+| Requested MiB | 80.9 → 80.9 | 80.9 → 80.9 | 80.7 → 80.7 |
+| Release object, bytes | 1,162,463 → 1,160,847 | 1,338,224 → 1,336,608 | 1,070,848 → 1,069,232 |
 
 ## Error propagation and short-circuit branches
 
@@ -80,10 +78,10 @@ Go debug uses `-gcflags="-N -l"`. Nine samples at 32 files, seven at 512.
 
 | Files × functions per file | Windows changed | Linux changed | Windows cached | Linux cached | Windows repeat | Linux repeat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 32 × 64 · release | 68.6 / 1241.1 | 132.2 / 2333.1 | 48.2 / 282.3 | 5.0 / 126.0 | 11.7 / 179.4 | 5.1 / 123.6 |
-| 32 × 64 · debug | 64.2 / 1187.1 | 142.7 / 1744.9 | 56.5 / 276.4 | 6.3 / 133.6 | 13.3 / 180.4 | 6.0 / 123.5 |
-| 512 × 4 · release | 87.5 / 1301.8 | 161.1 / 2785.9 | 52.5 / 336.9 | 11.1 / 218.1 | 24.8 / 250.8 | 12.4 / 227.4 |
-| 512 × 4 · debug | 98.2 / 1418.5 | 175.2 / 2056.8 | 58.9 / 418.7 | 13.0 / 216.9 | 29.7 / 356.4 | 11.6 / 217.9 |
+| 32 × 64 · release | 59.2 / 1109.8 | 117.6 / 2203.3 | 48.1 / 219.8 | 5.0 / 103.2 | 10.9 / 163.8 | 5.2 / 114.2 |
+| 32 × 64 · debug | 56.1 / 1108.8 | 143.1 / 1622.0 | 51.1 / 253.3 | 5.9 / 122.9 | 12.8 / 170.3 | 5.9 / 129.5 |
+| 512 × 4 · release | 93.2 / 1351.7 | 135.3 / 2586.4 | 56.9 / 358.6 | 10.5 / 200.0 | 26.9 / 259.0 | 10.2 / 193.1 |
+| 512 × 4 · debug | 101.3 / 1365.6 | 166.4 / 1745.6 | 56.3 / 362.3 | 11.9 / 196.3 | 30.1 / 276.8 | 11.5 / 195.3 |
 
 Release sizes were 192 / 2,046 KiB on Windows and 196 / 2,076 KiB on Linux
 for 32 files.
@@ -97,10 +95,10 @@ Heap totals cover the full object build.
 
 | Source | Windows | Linux | Darling | Windows requests | Windows MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Plain | 16.66 | 44.11 | 78.58 | 2,353 | 43.53 |
-| File constant | 17.83 | 49.14 | 82.59 | 2,371 | 44.01 |
-| Entry constant | 17.50 | 49.33 | 81.73 | 2,371 | 44.01 |
-| Function-like | 16.52 | 45.80 | 79.71 | 2,373 | 43.75 |
+| Plain | 15.35 | 44.48 | 74.11 | 2,353 | 43.53 |
+| File constant | 16.43 | 44.47 | 73.61 | 2,371 | 44.00 |
+| Entry constant | 16.20 | 42.88 | 73.57 | 2,371 | 44.00 |
+| Function-like | 16.14 | 44.52 | 74.64 | 2,373 | 43.74 |
 
 ## Run
 
@@ -108,8 +106,8 @@ Heap totals cover the full object build.
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --samples 9 --out .local-build/perf/compiler.json
 ```
 
-Add `--fixture <pinned-src> --baseline <older-tool>` for a historical pair,
-`--only self --samples 13` for the shorter comparisons,
+Add `--fixture <pinned-src> --baseline <older-tool>` for a paired run,
+`--only self --samples 13` to measure self-compilation,
 `--only project --files 512 --functions 4 --samples 7` for the wide project,
 or `--only macros --samples 15` for expansion. Darling supports `--only self`
-and `--only macros`.
+and `--only macros`. Use `--skip-meter` if a tool lacks `-mem`.
