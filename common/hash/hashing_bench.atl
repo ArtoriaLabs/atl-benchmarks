@@ -50,7 +50,7 @@ func measure(@borrow_mut b Bench, input string, blake bool) Result {
     label := blake ? "b3" : "sha"
 #endif
     checksum := hash_input(b, input, blake)?
-    b.report(f"{label}.{input.len}", b.iterations(), int64.wrap(checksum))?
+    b.report(f"{label}.{input.len}"?, b.iterations(), int64.wrap(checksum))?
 }
 
 @bench

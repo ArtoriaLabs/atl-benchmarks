@@ -1,6 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+from std.errors import CommonError
 from std.testing import Bench
 from std.collections.safe import ExpiringMap, SafeMap
 from std.time import Duration, Instant, minute
@@ -85,7 +86,7 @@ func clock(@borrow_mut b Bench) Result {
         start := Instant.now()
         for i in 0..8192 {
             if start.elapsed().ns < 0 {
-                return_err "monotonic clock moved backwards"
+                return_err CommonError.InvalidValue
             }
         }
         b.checksum = b.checksum.wrap_add(8192)

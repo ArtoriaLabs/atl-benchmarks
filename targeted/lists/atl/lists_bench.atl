@@ -45,7 +45,7 @@ func fixed(count, seed int64) Result<int64> {
 }
 
 func measure(@borrow_mut b Bench, count, builds int64) Result {
-    label := f"n{count}"
+    label := f"n{count}"?
     defer label.destroy()
     operations := count.wrap_mul(builds)
     var sum int64

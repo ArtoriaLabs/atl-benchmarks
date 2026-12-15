@@ -137,7 +137,7 @@ func ids(@borrow_mut b Bench, n, builds, scans int64) Result {
     for key in keys {
         other.append_reserved(key.wrap_add(1))?
     }
-    probe<int64>(b, f"id{n}", keys.view(), other.view(), builds, scans)?
+    probe<int64>(b, f"id{n}"?, keys.view(), other.view(), builds, scans)?
 }
 
 func intern(names string[]) Result<int64> {
@@ -156,8 +156,8 @@ func strings(@borrow_mut b Bench, n, builds, scans int64) Result {
     other := List<@owned string>.new(n)?
     defer other.destroy()
     for i in int64(0)..n {
-        names.append_reserved(f"src/compiler/parser/{i}/syntax/tree.atl")?
-        other.append_reserved(f"src/compiler/parser/{i}/syntax/tree.txt")?
+        names.append_reserved(f"src/compiler/parser/{i}/syntax/tree.atl"?)?
+        other.append_reserved(f"src/compiler/parser/{i}/syntax/tree.txt"?)?
     }
     probe<string>(b, "text", names.view(), other.view(), builds, scans)?
 

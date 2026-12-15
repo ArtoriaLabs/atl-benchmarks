@@ -3,6 +3,7 @@
 
 // Run with a fresh directory under .local-tmp, then build that directory
 // repeatedly with -timings. Every file contributes to the final checksum.
+from std.errors import CommonError
 from bench.common.support.inputs import lengths
 from std.fs.path import Path
 
@@ -14,14 +15,14 @@ const (
 // Comment padding varies file size independently of declaration count.
 func leaf(path Path, id int64, padding string) Result {
     length := lengths[id % lengths.len]?
-    code := f"func value() int64 {{\n    return {id}\n}}\n//"
+    code := f"func value() int64 {{\n    return {id}\n}}\n//"?
     defer code.destroy()
     fill := padding.prefix(length.wrap_sub(code.len))
-    return path.write_text(f"{code}{fill}")
+    return path.write_text(f"{code}{fill}"?)
 }
 
 func group(root Path, index int64, padding string) Result<int64> {
-    path := root / f"g{index}"
+    path := root / f"g{index}"?
     defer path.destroy()
     path.make_dirs()?
     imports := List<uint8>.new()?
@@ -32,15 +33,26 @@ func group(root Path, index int64, padding string) Result<int64> {
     for j in int64(0)..width {
         id := index.wrap_mul(width).wrap_add(j)
         sum = sum.wrap_add(id)
-        leaf(path / f"item{j}.atl", id, padding)?
-        imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n")?
-        body.extend(f"    total = total.wrap_add(v{j}())\n")?
+        leaf(path / f"item{j}.atl"?, id, padding)?
+        imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
+        body.extend(f"    total = total.wrap_add(v{j}())\n"?)?
     }
-    (path / "group.atl").write_text(f"{imports.text()}\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n")?
+    (path / "group.atl").write_text(f"{imports.text()}\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
     return sum
 }
 
-func main() Result {
+func main() int32 {
+    switch run() {
+        case .Success:
+            return 0
+        case .Err(error):
+            eprintln(error)
+            error.destroy()
+            return 1
+    }
+}
+
+func run() Result<void, Error> {
     root := Path.argument(0)?
     defer root.destroy()
     root.make_dirs()?
@@ -49,7 +61,7 @@ func main() Result {
     dirs := root.directories()?
     defer dirs.destroy()
     if files.len || dirs.len {
-        return_err "benchmark requires an empty directory"
+        return_err CommonError.InvalidValue
     }
     (root / "atl.mod").write_text("module sample\n")?
     padding := "x".repeat(8192)?
@@ -61,9 +73,9 @@ func main() Result {
     var expected int64
     for i in int64(0)..groups {
         expected = expected.wrap_add(group(root, i, padding)?)
-        imports.extend(f"from sample.g{i}.group import value as g{i}\n")?
-        body.extend(f"    total = total.wrap_add(g{i}())\n")?
+        imports.extend(f"from sample.g{i}.group import value as g{i}\n"?)?
+        body.extend(f"    total = total.wrap_add(g{i}())\n"?)?
     }
-    (root / "main.atl").write_text(f"{imports.text()}\nfunc main() {{\n    var total int64\n{body.text()}    assert(total == {expected})\n}}\n")?
+    (root / "main.atl").write_text(f"{imports.text()}\nfunc main() {{\n    var total int64\n{body.text()}    assert(total == {expected})\n}}\n"?)?
     println(groups * (width + 1) + 1, "sources in", root)
 }

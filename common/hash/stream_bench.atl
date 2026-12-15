@@ -48,7 +48,7 @@ func stream(@borrow_mut b Bench) Result {
     defer input.destroy()
     for pass in int64(0)..5 {
         offset := pass.try_mul(bytes)?
-        variant := f"{pass}"
+        variant := f"{pass}"?
         defer variant.destroy()
         for order in int64(0)..2 {
             blake := ((pass + order) & 1) == 0
