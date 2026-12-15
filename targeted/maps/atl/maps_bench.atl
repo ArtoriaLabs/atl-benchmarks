@@ -1,10 +1,14 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+#ifdef FLAT
+from std.collections.maps.flat import FlatMap as Table
+#else
 #ifdef GROUPED
 from std.collections.maps.grouped import GroupedMap as Table
 #else
 from std.collections.map import Map as Table
+#endif
 #endif
 from std.collections.string_table import StringTable
 import std.testing

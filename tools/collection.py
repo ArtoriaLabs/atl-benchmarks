@@ -12,7 +12,7 @@ from target import Target, target_option
 
 VARIANTS = {
     "errors": [],
-    "maps": ["grouped"],
+    "maps": ["grouped", "flat"],
     "small-maps": ["fixed", "small"],
     "lists": [],
     "frozen": [],

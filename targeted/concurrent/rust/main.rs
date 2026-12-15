@@ -25,10 +25,13 @@ fn cache_batch(capacity: usize) -> i64 {
     let cache = Mutex::new(HashMap::with_capacity(capacity));
     for key in 0..KEYS {
         let mut items = cache.lock().unwrap();
-        items.insert(key, EntryValue {
-            value: key,
-            expires: start.elapsed() + Duration::from_secs(60),
-        });
+        items.insert(
+            key,
+            EntryValue {
+                value: key,
+                expires: start.elapsed() + Duration::from_secs(60),
+            },
+        );
     }
     let mut sum = 0;
     for key in 0..KEYS {

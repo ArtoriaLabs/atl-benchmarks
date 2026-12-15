@@ -12,18 +12,47 @@ use std::sync::LazyLock;
 const PASSES: usize = 32;
 const BATCH: usize = 8192;
 const COMMANDS: [&str; 15] = [
-    "help", "--help", "-h", "targets", "bootstrap", "link", "build", "run", "test", "asm",
-    "obj", "types", "check", "parse", "tokens",
+    "help",
+    "--help",
+    "-h",
+    "targets",
+    "bootstrap",
+    "link",
+    "build",
+    "run",
+    "test",
+    "asm",
+    "obj",
+    "types",
+    "check",
+    "parse",
+    "tokens",
 ];
 const RENDERS: [&str; 16] = [
-    "renderer.mesh", "renderer.text", "renderer.quad", "renderer.line", "renderer.node",
-    "renderer.tree", "renderer.view", "renderer.bone", "renderer.skin", "renderer.data",
-    "renderer.path", "renderer.glow", "renderer.blur", "renderer.mask", "renderer.edge",
+    "renderer.mesh",
+    "renderer.text",
+    "renderer.quad",
+    "renderer.line",
+    "renderer.node",
+    "renderer.tree",
+    "renderer.view",
+    "renderer.bone",
+    "renderer.skin",
+    "renderer.data",
+    "renderer.path",
+    "renderer.glow",
+    "renderer.blur",
+    "renderer.mask",
+    "renderer.edge",
     "renderer.tile",
 ];
 
 static COMMAND_IDS: LazyLock<HashMap<&'static str, i32>> = LazyLock::new(|| {
-    COMMANDS.iter().enumerate().map(|(i, &s)| (s, i as i32 + 1)).collect()
+    COMMANDS
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| (s, i as i32 + 1))
+        .collect()
 });
 
 fn dispatch(name: &str) -> i32 {
@@ -78,20 +107,22 @@ fn random() -> impl Iterator<Item = usize> {
 }
 
 fn stream(source: &[&str], weighted: bool) -> Vec<String> {
-    random().map(|r| {
-        let index = if weighted {
-            match r % 100 {
-                0..40 => 6,
-                40..65 => 7,
-                65..80 => 8,
-                80..90 => 12,
-                _ => (r / 100) % source.len(),
-            }
-        } else {
-            r % source.len()
-        };
-        source[index].to_owned()
-    }).collect()
+    random()
+        .map(|r| {
+            let index = if weighted {
+                match r % 100 {
+                    0..40 => 6,
+                    40..65 => 7,
+                    65..80 => 8,
+                    80..90 => 12,
+                    _ => (r / 100) % source.len(),
+                }
+            } else {
+                r % source.len()
+            };
+            source[index].to_owned()
+        })
+        .collect()
 }
 
 fn measure<T>(label: &str, task: &str, keys: &[T], passes: usize, lookup: impl Fn(&T) -> i32) {
@@ -109,7 +140,9 @@ fn probe(label: &str, source: &[&str], weighted: bool) {
     let keys = stream(source, weighted);
     let commands = LazyLock::force(&COMMAND_IDS);
     measure(label, "switch", &keys, PASSES, |key| dispatch(key));
-    measure(label, "contains", &keys, PASSES, |key| i32::from(commands.contains_key(key.as_str())));
+    measure(label, "contains", &keys, PASSES, |key| {
+        i32::from(commands.contains_key(key.as_str()))
+    });
 }
 
 fn opcodes() {
@@ -144,22 +177,61 @@ fn main() {
     for key in &keys {
         dynamic.insert(key.clone(), commands[key.as_str()]);
     }
-    measure("commands", "static", &keys, 32768, |key| commands[key.as_str()]);
+    measure("commands", "static", &keys, 32768, |key| {
+        commands[key.as_str()]
+    });
     measure("commands", "mutable", &keys, 32768, |key| dynamic[key]);
     measure("commands", "switch", &keys, 32768, |key| dispatch(key));
-    measure("commands", "contains", &keys, 32768, |key| i32::from(commands.contains_key(key.as_str())));
+    measure("commands", "contains", &keys, 32768, |key| {
+        i32::from(commands.contains_key(key.as_str()))
+    });
     probe("uniform", &COMMANDS, false);
     probe("weighted", &COMMANDS, true);
     probe("length", &["", "x", "new-file", "start-build"], false);
-    probe("miss", &["co", "xyz", "page", "wrong", "random", "unknown", "something"], false);
-    probe("near", &[
-        "helq", "--helz", "-t", "targats", "bootstraq", "line", "builx", "rug", "tent",
-        "asc", "obx", "typez", "checq", "parss", "tokenz",
-    ], false);
+    probe(
+        "miss",
+        &[
+            "co",
+            "xyz",
+            "page",
+            "wrong",
+            "random",
+            "unknown",
+            "something",
+        ],
+        false,
+    );
+    probe(
+        "near",
+        &[
+            "helq",
+            "--helz",
+            "-t",
+            "targats",
+            "bootstraq",
+            "line",
+            "builx",
+            "rug",
+            "tent",
+            "asc",
+            "obx",
+            "typez",
+            "checq",
+            "parss",
+            "tokenz",
+        ],
+        false,
+    );
 
     let strings = stream(&RENDERS, false);
-    let renders: HashMap<_, _> = RENDERS.iter().enumerate().map(|(i, &s)| (s, i + 1)).collect();
+    let renders: HashMap<_, _> = RENDERS
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| (s, i + 1))
+        .collect();
     measure("prefix", "switch", &strings, PASSES, |key| render_id(key));
-    measure("prefix", "contains", &strings, PASSES, |key| i32::from(renders.contains_key(key.as_str())));
+    measure("prefix", "contains", &strings, PASSES, |key| {
+        i32::from(renders.contains_key(key.as_str()))
+    });
     opcodes();
 }

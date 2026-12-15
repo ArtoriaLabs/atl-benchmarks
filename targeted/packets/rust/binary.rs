@@ -1,7 +1,6 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-
 use crate::{Packet, Position};
 
 fn take<'a>(input: &mut &'a [u8], len: usize) -> Option<&'a [u8]> {
@@ -42,7 +41,13 @@ pub fn decode(mut input: &[u8]) -> Option<Packet> {
         .chunks_exact(4)
         .map(|chunk| i32::from_le_bytes(chunk.try_into().unwrap()))
         .collect();
-    Some(Packet { id, name, active, point, values })
+    Some(Packet {
+        id,
+        name,
+        active,
+        point,
+        values,
+    })
 }
 
 pub fn encode(packet: &Packet) -> Vec<u8> {

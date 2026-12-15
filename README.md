@@ -28,6 +28,14 @@ and `bytes` under `#ifdef HEAP_STATS`. Use the normal runtime for timings.
 `-raw` writes tab-separated name, operations, checksum, elapsed ns and optional
 heap totals. Only binaries are cached.
 
+## Release measurements
+
+The v0.0.6 checkpoint uses seven Windows samples and five Linux samples.
+Windows uses Rust 1.92.0-nightly (`595b9a498`, nightly-2025-10-04).
+Rust programs use the default allocator with an instrumented build for
+allocation counts. The JSON workload pins both Serde crates. Use
+`--no-rust` to omit the Rust runner on hosts without the toolchain.
+
 | AMD64 environment | CPU | Go |
 | --- | --- | --- |
 | Windows 11 | Core i5-11300H | 1.27.4 |

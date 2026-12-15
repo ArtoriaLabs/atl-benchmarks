@@ -1,35 +1,28 @@
 # Build and sum int64 lists
 
-Median ns/element for **ATL / Go** using ATL `43c5da4`. Thirteen native
-release samples and seven under Darling. List grows from empty. Reserved
-starts with exact capacity, reuse clears a retained buffer. Inline capacity
-is eight, compared with a Go array or a slice backed by that array.
+ATL v0.0.6, median ns/element. Windows shows **ATL / Go / Rust** and Linux
+**ATL / Go**. Bytes include growth, measured in a separate pass.
 
-| Elements · strategy | Windows | Linux | Darling | Windows B/element |
-| --- | ---: | ---: | ---: | ---: |
-| 8 · List | 7.59 / 10.12 | 18.36 / 46.25 | 19.86 / 57.87 | 8.0 / 15.0 |
-| 8 · FixedList | 3.36 / 1.13 | 8.81 / 2.29 | 10.25 / 2.50 | 0 |
-| 8 · SmallList | 6.18 / 1.16 | 22.03 / 2.14 | 23.70 / 2.56 | 0 |
-| 9 · SmallList | 10.80 / 4.32 | 31.87 / 15.03 | 34.77 / 17.35 | 14.2 / 14.2 |
-| 64 · List | 5.55 / 4.74 | 11.01 / 19.20 | 10.66 / 20.81 | 15.0 / 15.9 |
-| 64 · reserved | 2.66 / 2.29 | 6.13 / 5.95 | 5.74 / 7.57 | 8.0 / 8.0 |
-| 8,192 · List | 1.55 / 3.91 | 5.61 / 17.26 | 5.56 / 17.13 | 25.1 / 31.7 |
-| 8,192 · reserved | 1.41 / 1.76 | 4.58 / 4.23 | 4.61 / 5.17 | 8.0 / 8.0 |
-| 8,192 · reuse | 1.94 / 1.00 | 5.80 / 1.90 | 5.75 / 2.81 | 0 |
-| 1,048,576 · List | 6.01 / 6.14 | 16.29 / 56.66 | 39.98 / 24.85 | 26.0 / 39.7 |
-| 1,048,576 · reserved | 2.64 / 1.84 | 15.80 / 8.06 | 14.26 / 5.82 | 8.0 / 8.0 |
+| Elements and storage | Windows | Linux | Windows B/element |
+| --- | ---: | ---: | ---: |
+| 8 grow | 7.21 / 10.19 / 11.37 | 20.94 / 59.20 | 8.0 / 15.0 / 12.0 |
+| 8 FixedList | 3.78 / 1.08 / 0.89 | 7.79 / 2.81 | 0.0 / 0.0 / 0.0 |
+| 8 SmallList | 5.17 / 1.14 / 0.59 | 22.88 / 2.20 | 0.0 / 0.0 / 0.0 |
+| 9 SmallList | 9.61 / 4.58 / 4.65 | 36.44 / 19.98 | 14.2 / 14.2 / 14.2 |
+| 64 grow | 5.26 / 5.01 / 5.45 | 12.57 / 27.30 | 15.0 / 15.9 / 15.5 |
+| 64 reserve | 2.59 / 2.45 / 1.21 | 6.65 / 6.39 | 8.0 / 8.0 / 8.0 |
+| 8,192 grow | 1.56 / 4.10 / 1.29 | 5.58 / 17.36 | 25.1 / 31.7 / 16.0 |
+| 8,192 reserve | 1.41 / 1.71 / 1.18 | 5.33 / 6.07 | 8.0 / 8.0 / 8.0 |
+| 8,192 reuse | 1.39 / 0.99 / 1.17 | 4.49 / 2.00 | 0.0 / 0.0 / 0.0 |
+| 1,048,576 grow | 5.98 / 6.66 / 4.07 | 18.59 / 57.14 | 26.0 / 39.7 / 16.0 |
+| 1,048,576 reserve | 2.62 / 1.91 / 2.48 | 16.20 / 11.14 | 8.0 / 8.0 / 8.0 |
+| 1,048,576 reuse | 1.87 / 1.23 / 1.69 | 9.45 / 6.01 | 0.0 / 0.0 / 0.0 |
 
-SmallList allocates once at element nine. List grows to 64 elements in four
-allocations. At 8,192 elements, direct `?` propagation reduced append time
-for growing and reserved lists. Reuse slowed down on Linux. Allocation
-counts stayed the same. Paired ns/element for `72edce6 → 1892bd1` follow.
-
-| Strategy | Windows | Linux |
-| --- | ---: | ---: |
-| Grow | 1.80 → 1.52 | 6.70 → 5.99 |
-| Reserve | 1.68 → 1.44 | 5.40 → 4.95 |
-| Reuse | 2.12 → 1.94 | 4.88 → 5.53 |
+Grow starts empty. Reserve starts with exact capacity. Reuse clears an
+existing buffer between builds. The inline cases have eight slots.
+FixedList uses a fixed array in Go and Rust. SmallList spills to a slice
+or Vec on the ninth element.
 
 ```sh
-python -B atl-benchmarks/tools/collection.py lists --atl .local-build/toolchain/atl --samples 13 --out .local-build/perf/lists.json
+python -B atl-benchmarks/tools/collection.py lists --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/lists.json
 ```

@@ -1,7 +1,6 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-
 use crate::{Packet, Position};
 
 fn varint(input: &mut &[u8]) -> Option<u64> {
@@ -32,9 +31,13 @@ fn skip(input: &mut &[u8], tag: u64) -> Option<()> {
         return None;
     }
     match tag & 7 {
-        0 => { varint(input)?; }
+        0 => {
+            varint(input)?;
+        }
         1 => *input = input.get(8..)?,
-        2 => { data(input)?; }
+        2 => {
+            data(input)?;
+        }
         5 => *input = input.get(4..)?,
         _ => return None,
     }
@@ -111,7 +114,11 @@ pub fn encode(packet: &Packet) -> Vec<u8> {
     field(&mut out, 16, y);
     if !packet.values.is_empty() {
         out.push(42);
-        let size = packet.values.iter().map(|&x| width(x as u64)).sum::<usize>();
+        let size = packet
+            .values
+            .iter()
+            .map(|&x| width(x as u64))
+            .sum::<usize>();
         write(&mut out, size as u64);
         for &value in &packet.values {
             write(&mut out, value as u64);

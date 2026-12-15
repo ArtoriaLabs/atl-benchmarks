@@ -223,7 +223,10 @@ def benchmark(work, args, pattern, n, rows):
         for name, program in ordered(list(programs.items()), i):
             flags = [] if name in ("go", "rust") else ["-raw"]
             log, _ = target.run(program, *flags, go=name == "go")
-            label, count, checksum, elapsed = log.split()
+            record = log.split()
+            if len(record) != 4:
+                raise ValueError(f"expected one {key} measurement from {name}, got {log!r}")
+            label, count, checksum, elapsed = record
             if reference is None:
                 reference = (count, checksum)
             if label != key + ".hit" or reference != (count, checksum) or int(elapsed) <= 0:

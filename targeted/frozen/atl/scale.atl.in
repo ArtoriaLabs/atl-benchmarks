@@ -1,10 +1,10 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 
 @bench
-func dispatch(@borrow_mut b Bench) Result {
+func dispatch(@borrow_mut b testing.B) Result {
     var state uint64 = 125692
     keys := List<ELEMENT>.new(8192)?
     defer keys.destroy()
@@ -23,5 +23,5 @@ func dispatch(@borrow_mut b Bench) Result {
         }
     }
     b.report(NAME, keys.len.wrap_mul(16), sum, "hit")?
-    assert(sum == expected.wrap_mul(16))
+    assert(sum == expected.wrap_mul(16))?
 }

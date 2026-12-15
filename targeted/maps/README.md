@@ -1,87 +1,66 @@
 # Mutable maps
 
-Median ns/op for **Map / GroupedMap / Go map** using ATL `43c5da4`.
-Thirteen native release samples and seven under Darling. IDs are shuffled
-int64s. The 12,288 paths differ from absent paths by extension. All three
-maps copy new string keys.
+ATL v0.0.6, median ns/op. Windows shows **Map / GroupedMap / FlatMap /
+Go map / Rust HashMap**. Linux uses the first four in the same order.
 
-| Operation | Windows | Linux | Darling |
-| --- | ---: | ---: | ---: |
-| 4 IDs · hit | 12.66 / 14.98 / 3.56 | 36.72 / 47.57 / 13.14 | 35.66 / 51.30 / 17.91 |
-| 16,384 IDs · miss | 23.75 / 17.82 / 7.82 | 62.18 / 51.73 / 27.96 | 58.38 / 54.58 / 27.92 |
-| 24,576 IDs · hit | 20.72 / 17.04 / 8.45 | 58.12 / 53.93 / 33.15 | 57.61 / 54.54 / 30.22 |
-| 24,576 IDs · miss | 33.71 / 24.96 / 16.72 | 86.20 / 65.41 / 42.82 | 84.47 / 68.99 / 41.77 |
-| 24,576 IDs · update | 24.30 / 22.09 / 9.74 | 75.13 / 74.85 / 42.02 | 70.32 / 78.30 / 37.44 |
-| 24,576 IDs · replace | 140.48 / 108.06 / 45.61 | 444.37 / 338.31 / 284.58 | 383.42 / 349.34 / 272.34 |
-| 24,576 IDs · scan | 0.71 / 0.71 / 6.69 | 2.75 / 2.84 / 21.63 | 2.78 / 2.67 / 20.64 |
-| 24,576 IDs · scan after deleting 7/8 | 0.39 / 0.35 / 24.64 | 2.32 / 2.18 / 63.50 | 2.18 / 2.27 / 66.60 |
-| 28,672 IDs · miss | 22.28 / 35.08 / 18.29 | 63.02 / 85.54 / 46.54 | 62.05 / 87.67 / 47.60 |
-| 196,608 IDs · hit | 24.28 / 19.75 / 12.85 | 122.25 / 152.25 / 166.52 | 111.52 / 164.61 / 148.01 |
-| Paths · grow | 134.97 / 148.28 / 108.91 | 416.42 / 476.96 / 491.69 | 426.55 / 455.72 / 563.14 |
-| Paths · hit | 47.91 / 45.47 / 16.81 | 141.77 / 130.50 / 78.61 | 141.32 / 120.56 / 83.14 |
-| Paths · miss | 53.32 / 42.82 / 19.98 | 131.31 / 108.28 / 62.09 | 120.08 / 114.45 / 77.09 |
-| Paths · replace | 258.95 / 238.79 / 103.38 | 631.36 / 616.03 / 656.57 | 639.95 / 663.54 / 727.00 |
+| Workload | Windows | Linux |
+| --- | ---: | ---: |
+| Random IDs, reserved insert | 24.90 / 31.44 / 22.59 / 19.08 / 14.04 | 107.04 / 104.26 / 85.33 / 83.06 |
+| Random IDs, grow | 44.83 / 45.74 / 48.81 / 47.89 / 38.40 | 153.63 / 152.74 / 129.99 / 215.51 |
+| Random IDs, hit | 15.90 / 11.78 / 10.33 / 8.47 / 8.82 | 38.92 / 30.32 / 32.75 / 40.32 |
+| Random IDs, miss | 29.13 / 18.88 / 10.19 / 16.41 / 10.39 | 62.23 / 41.85 / 28.90 / 41.68 |
+| Random IDs, update | 17.45 / 15.73 / 11.96 / 10.28 / 9.46 | 49.80 / 50.48 / 42.63 / 34.98 |
+| Random IDs, iterate | 0.36 / 0.36 / 2.87 / 7.06 / 1.19 | 1.22 / 1.69 / 4.59 / 24.22 |
+| Random IDs, remove and insert | 132.79 / 101.36 / 45.12 / 48.64 / 28.27 | 378.78 / 313.04 / 132.15 / 334.56 |
+| Random IDs, sparse scan | 0.36 / 0.36 / 8.87 / 25.12 / 2.44 | 1.01 / 1.37 / 16.41 / 68.63 |
+| Shuffled IDs, hit | 6.61 / 10.49 / 9.15 / 9.07 / 8.79 | 22.74 / 27.67 / 29.30 / 40.76 |
+| Shuffled IDs, miss | 18.13 / 10.01 / 6.81 / 17.67 / 10.29 | 44.02 / 24.40 / 21.18 / 42.72 |
+| Shuffled IDs, remove and insert | 82.31 / 95.23 / 43.72 / 48.66 / 29.76 | 230.44 / 243.56 / 121.43 / 388.17 |
+| Near-full IDs, hit | 7.51 / 11.24 / 10.25 / 8.79 / 9.40 | 26.66 / 27.55 / 33.41 / 44.05 |
+| Near-full IDs, remove and insert | 46.92 / 60.27 / 80.30 / 47.35 / 29.61 | 191.23 / 223.34 / 229.48 / 366.82 |
+| Large IDs, hit | 20.70 / 12.47 / 18.81 / 16.17 / 12.15 | 111.25 / 127.02 / 162.76 / 216.51 |
+| Large IDs, remove and insert | 111.66 / 96.63 / 55.29 / 126.10 / 80.59 | 556.13 / 593.18 / 287.29 / 710.32 |
+| Paths, reserved insert | 122.89 / 125.16 / 123.36 / 69.78 / 126.58 | 446.68 / 456.04 / 528.45 / 296.77 |
+| Paths, hit | 47.62 / 39.84 / 40.92 / 17.87 / 23.76 | 133.56 / 126.81 / 161.63 / 80.88 |
+| Paths, miss | 47.82 / 36.01 / 27.80 / 20.34 / 19.35 | 119.02 / 114.54 / 88.76 / 68.92 |
+| Paths, update | 47.34 / 48.41 / 42.00 / 17.42 / 23.73 | 149.91 / 152.67 / 173.37 / 71.53 |
+| Paths, remove and insert | 281.70 / 234.16 / 146.11 / 102.11 / 109.44 | 735.99 / 733.56 / 548.05 / 664.45 |
 
-At 24,576 IDs both ATL indices are 75% full. At 28,672 GroupedMap reaches
-87.5% and Map has doubled. A scan times one live value. Replacement removes
-a key and inserts a different one, cycling through the set. Go checks
-presence before deletion.
+Random uses 24,576 full-width 64-bit keys. Shuffled IDs have a fixed stride.
+Near-full uses 28,672 IDs, large uses 196,608. The 12,288 paths differ from
+absent paths by extension. All implementations copy new string keys.
+Churn removes one key and inserts another. Sparse scans follow removal of
+seven eighths of the entries. Scans report time per live element.
 
-Lookups, updates and scans made no heap requests. Reserving
-24,576 IDs cost 26.7 / 25.3 / 24.1 B/key. Replacement cost
-0.0 / 10.0 / 6.0 B/op. GroupedMap rebuilds its index when too many slots
-are marked deleted.
+## Allocation
 
-## GroupedMap reads
+Four builds per insert case. Churn rotates between two key sets eight times.
+Heap requests are totals over those batches, bytes are per operation.
 
-Median ns/op over 13 alternating samples, `9787d73` → `e513252`.
-The old lookup searched for an insertion slot on misses and returned the group, lane and
-row. Reads now return just the row ID and skip tracking deleted slots.
-Both paths made zero heap requests.
+| Windows | Heap requests | Bytes per operation |
+| --- | ---: | ---: |
+| Random, reserve | 12 / 12 / 12 / 260 / 4 | 26.7 / 25.3 / 23.0 / 24.1 / 22.7 |
+| Random, grow | 156 / 156 / 144 / 576 / 56 | 53.3 / 50.7 / 46.0 / 48.1 / 45.3 |
+| Random, churn | 0 / 13 / 0 / 129 / 1 | 0.0 / 10.8 / 0.0 / 6.0 / 5.7 |
+| Paths, reserve | 49,164 / 49,164 / 49,164 / 49,285 / 49,156 | 74.8 / 74.8 / 73.8 / 83.6 / 84.1 |
+| Paths, churn | 98,304 / 98,316 / 98,304 / 98,369 / 98,305 | 40.1 / 50.1 / 40.1 / 56.9 / 51.1 |
 
-| Lookup | Windows ATL | Linux ATL | Windows Go | Linux Go |
-| --- | ---: | ---: | ---: | ---: |
-| 4 IDs · hit | 15.16 → 11.24 | 47.84 → 33.94 | 3.71 | 12.73 |
-| 16,384 IDs · miss | 17.69 → 12.36 | 50.14 → 36.86 | 8.35 | 27.62 |
-| 24,576 IDs · hit | 17.31 → 14.61 | 58.16 → 43.38 | 10.33 | 33.41 |
-| 24,576 IDs · miss | 25.94 → 21.72 | 66.78 → 55.64 | 17.42 | 42.97 |
-| 28,672 IDs · miss | 36.40 → 34.85 | 90.04 → 82.16 | 17.42 | 46.48 |
-| 196,608 IDs · hit | 21.26 → 16.07 | 188.75 → 150.53 | 13.47 | 187.29 |
-| Paths · hit | 46.51 → 43.23 | 127.17 → 130.48 | 18.78 | 85.02 |
-| Paths · miss | 43.46 → 37.85 | 107.81 → 104.58 | 21.28 | 65.14 |
-
-String hit times on Linux differed by less than the median absolute
-deviation (10–13 ns). A separate linear map experiment slowed 196,608-ID
-hits on Linux from 136 to 164 ns, so Map keeps its original probe.
-
-## Short-circuit branches
-
-Paired Map ns/op, **v0.0.3 → 8b540f2**. A probe now jumps directly
-on an empty slot or a hash mismatch. Linux path hits were close, with
-13 of 21 pairs faster.
-
-| Operation | Windows | Linux | Darling |
-| --- | ---: | ---: | ---: |
-| 24,576 IDs · hit | 24.99 → 20.97 | 70.62 → 56.28 | 65.02 → 57.11 |
-| 24,576 IDs · miss | 43.00 → 35.11 | 114.56 → 75.43 | 106.96 → 73.27 |
-| Paths · hit | 53.58 → 47.55 | 158.85 → 157.17 | 148.08 → 128.20 |
-| Paths · miss | 61.19 → 52.62 | 171.87 → 131.34 | 150.40 → 119.97 |
+FlatMap stores values in hash slots. Per-group displacement counts let
+removal free slots without rebuilding the table. Map and GroupedMap store
+dense rows for cheaper scans.
 
 ## Compiler string interning
 
-Median ns/op for **StringTable / Go map** with the same paths. ATL stores a
-shared byte buffer with stable IDs and reverse lookup. Go clones each key
-and stores its ID. Build totals include growth.
+Median ns/op for **StringTable / Go map / Rust HashMap** on Windows and
+**StringTable / Go map** on Linux. ATL uses a shared byte buffer and stable
+IDs with reverse lookup. Go and Rust copy the keys and store the IDs.
 
-| Operation | Windows | Linux | Darling |
-| --- | ---: | ---: | ---: |
-| Intern new | 111.37 / 106.95 | 287.15 / 576.08 | 402.35 / 534.18 |
-| Hit | 49.18 / 17.30 | 141.59 / 80.63 | 136.08 / 79.20 |
-| Miss | 49.94 / 21.12 | 124.64 / 67.57 | 115.94 / 69.26 |
-
-On Windows each build made 44 ATL heap requests and about
-12,367 in Go. The respective totals were 234.9 / 119.1 B/key.
+| Workload | Windows | Linux |
+| --- | ---: | ---: |
+| Intern new | 109.98 / 115.23 / 150.12 | 311.41 / 551.34 |
+| Hit | 42.23 / 17.21 / 22.78 | 118.82 / 72.14 |
+| Miss | 45.73 / 21.30 / 19.93 | 104.20 / 74.72 |
 
 ```sh
-python -B atl-benchmarks/tools/collection.py maps --atl .local-build/toolchain/atl --samples 13 --out .local-build/perf/maps.json
+python -B atl-benchmarks/tools/collection.py maps --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/maps.json
 ```
