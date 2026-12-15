@@ -23,7 +23,7 @@ const commands := {
     "tokens": 15,
 }
 
-@pure @noheap
+@pure @no_heap
 func dispatch(name string) int32 {
     switch name {
         case "help":
@@ -184,7 +184,7 @@ const renders := {
     "renderer.tile": 16,
 }
 
-@pure @noheap
+@pure @no_heap
 func render_id(name string) int32 {
     switch name {
         case "renderer.mesh":

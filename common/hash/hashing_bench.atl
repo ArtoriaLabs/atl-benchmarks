@@ -11,7 +11,7 @@ const sizes = int64[12]{
 }
 
 #ifndef HEX
-@noheap
+@no_heap
 #endif
 func hash_input(@borrow_mut b Bench, input string, blake bool) Result<uint64> {
     var checksum uint64

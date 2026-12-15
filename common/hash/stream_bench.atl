@@ -12,7 +12,7 @@ const (
     repetitions int64 = 20000
 )
 
-@noheap
+@no_heap
 func scan(input string, start int64, blake bool) Result<uint64> {
     var sum uint64
     pos := start

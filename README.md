@@ -10,7 +10,7 @@ with `-filter`. Each `*_bench.atl` file runs independently. For example,
 ```atl
 from std.testing import Bench
 
-@bench @noheap
+@bench @no_heap
 func mix(@borrow_mut b Bench) {
     var x uint32 = 42
     for b.loop() {

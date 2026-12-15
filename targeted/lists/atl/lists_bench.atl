@@ -31,7 +31,7 @@ func small(count, seed int64) Result<int64> {
     return sum
 }
 
-@noheap
+@no_heap
 func fixed(count, seed int64) Result<int64> {
     var values FixedList<int64, 8>
     for i in int64(0)..count {

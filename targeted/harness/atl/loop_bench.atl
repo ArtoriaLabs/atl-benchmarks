@@ -9,7 +9,7 @@ from std.testing import Bench
 
 const rounds int64 = ROUNDS
 
-@bench @noheap
+@bench @no_heap
 func add_loop(@borrow_mut b Bench) {
     var sum uint32
     for b.loop() {
@@ -28,7 +28,7 @@ func add_batch(@borrow_mut b Bench) Result {
     b.report("add_batch", rounds, int64(sum))?
 }
 
-@bench @noheap
+@bench @no_heap
 func mix_loop(@borrow_mut b Bench) {
     var state uint32 = 42
     for b.loop() {

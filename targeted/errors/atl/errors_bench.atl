@@ -9,7 +9,7 @@ func advance(x uint32) uint32 {
     return unchecked(x * 1664525 + 1013904223)
 }
 
-@noheap
+@no_heap
 func weighted(x, bias uint32) Result<uint32> {
     return checked(x * 2 + bias)
 }
@@ -49,7 +49,7 @@ oneof LoginError {
     }
 }
 
-@noheap
+@no_heap
 func find(id uint32) Result<uint32, StoreError> {
     if id == 0 {
         return_err StoreError.Missing
@@ -60,7 +60,7 @@ func find(id uint32) Result<uint32, StoreError> {
     return id
 }
 
-@noheap
+@no_heap
 func login(id uint32) Result<uint32, LoginError> {
     user := find(id)?
     if user < 10 {
@@ -112,7 +112,7 @@ func count(x uint32) {
     calls = calls.wrap_add(int64(x & 7))
 }
 
-@noheap
+@no_heap
 func visit(x uint32) Result {
     defer count(x)
     if x < 0x01000000 {

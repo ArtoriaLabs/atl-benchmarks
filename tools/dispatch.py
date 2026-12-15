@@ -78,7 +78,7 @@ def table(keys, atl):
 
 def classifier(keys, typ, bodies, atl):
     tab = "    " if atl else "\t"
-    lines = ["@pure @noheap"] if atl else []
+    lines = ["@pure @no_heap"] if atl else []
     lines.append(f"func classify(key {typ}) int32 {{")
     if bodies:
         lines.append(f"{tab}var result int32")

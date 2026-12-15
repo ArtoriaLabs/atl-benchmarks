@@ -5,7 +5,7 @@ from std.testing import Bench
 
 const steps int32 = 12000000
 
-@noheap
+@no_heap
 func mix(seed uint64, count int32) uint64 {
     value := seed
     for i in 0..count {
@@ -15,7 +15,7 @@ func mix(seed uint64, count int32) uint64 {
     return value
 }
 
-@noheap
+@no_heap
 func integrate(initial, velocity float64, count int32) float64 {
     position := initial
     speed := velocity
