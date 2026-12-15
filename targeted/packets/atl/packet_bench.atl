@@ -1,21 +1,49 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+import std.encoding.json
+import std.encoding.binary
+import std.encoding.protobuf
 import std.testing
 
-@json @protobuf @binary
+@json.json_serializable
+@protobuf.protobuf_message
+@binary.binary_serializable
 struct Position {
-    @protobuf(1) var x int32
-    @protobuf(2) var y int32
+    @json.json_field
+    @protobuf.protobuf_field(number: 1)
+    @binary.binary_field
+    var x int32
+    @json.json_field
+    @protobuf.protobuf_field(number: 2)
+    @binary.binary_field
+    var y int32
 }
 
-@json @protobuf @binary
+@json.json_serializable
+@protobuf.protobuf_message
+@binary.binary_serializable
 struct Packet {
-    @protobuf(1) var id int64
-    @protobuf(2) var name string
-    @protobuf(3) var active bool
-    @protobuf(4) var point Position
-    @protobuf(5) var values List<int32>
+    @json.json_field
+    @protobuf.protobuf_field(number: 1)
+    @binary.binary_field
+    var id int64
+    @json.json_field
+    @protobuf.protobuf_field(number: 2)
+    @binary.binary_field
+    @owned var name string
+    @json.json_field
+    @protobuf.protobuf_field(number: 3)
+    @binary.binary_field
+    var active bool
+    @json.json_field
+    @protobuf.protobuf_field(number: 4)
+    @binary.binary_field
+    var point Position
+    @json.json_field
+    @protobuf.protobuf_field(number: 5)
+    @binary.binary_field
+    var values List<int32>
 
     @readonly
     func checksum() int64 {

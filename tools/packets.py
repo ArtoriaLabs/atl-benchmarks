@@ -30,13 +30,17 @@ def declarations(folder, lang, count):
     else:
         manifest = "module packets\n" if atl else "module packets\n\ngo 1.24\n"
         (folder / ("atl.mod" if atl else "go.mod")).write_text(manifest)
-        lines = [] if atl else ["package main", ""]
+        if atl:
+            lines = ["from std.encoding.json import json_serializable, json_field", ""]
+        else:
+            lines = ["package main", ""]
 
     def record(name, fields):
         if atl:
-            lines.extend(("@json", f"struct {name} {{"))
+            lines.extend(("@json_serializable", f"struct {name} {{"))
             for field, typ in fields:
-                lines.append(f"    var {field} {typ}")
+                ownership = "@owned " if typ == "string" else ""
+                lines.append(f"    @json_field {ownership}var {field} {typ}")
         elif rust:
             types = {"int64": "i64", "int32": "i32", "string": "String"}
             lines.extend(("#[derive(Default, Deserialize)]", "#[serde(default)]", f"pub struct {name} {{"))
@@ -74,7 +78,8 @@ def entry(lang, all_types, seed):
     payload = json.dumps({"g0": [{"p0": data}]} if all_types else data)
     if lang == "atl":
         path = "(value.g0[0]?).p0" if all_types else "value"
-        return f"""from packets.schema import {typ}
+        return f"""import std.encoding.json
+from packets.schema import {typ}
 
 func main() int32 {{
     result := decode()
