@@ -3,7 +3,7 @@
 
 from std.collections.lists.fixed import FixedList
 from std.collections.lists.small import SmallList
-from std.testing import Bench
+import std.testing
 
 func plain(count, seed, capacity int64) Result<int64> {
     values := List<int64>.new(capacity)?
@@ -44,7 +44,7 @@ func fixed(count, seed int64) Result<int64> {
     return sum
 }
 
-func measure(@borrow_mut b Bench, count, builds int64) Result {
+func measure(@borrow_mut b testing.B, count, builds int64) Result {
     label := f"n{count}"?
     defer label.destroy()
     operations := count.wrap_mul(builds)
@@ -95,7 +95,7 @@ func measure(@borrow_mut b Bench, count, builds int64) Result {
 }
 
 @bench
-func lists(@borrow_mut b Bench) Result {
+func lists(@borrow_mut b testing.B) Result {
     measure(b, 4, 65536)?
     measure(b, 8, 65536)?
     measure(b, 9, 65536)?

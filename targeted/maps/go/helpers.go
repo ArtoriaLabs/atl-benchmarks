@@ -146,6 +146,19 @@ func ids(n, builds, scans int) {
 	probe("id"+strconv.Itoa(n), keys, other, builds, scans)
 }
 
+func randomKeys(n, builds, scans int) {
+	keys := make([]int64, n)
+	other := make([]int64, n)
+	state := uint64(125692)
+	for i := range n {
+		state = state*6364136223846793005 + 1
+		keys[i] = int64(state)
+		state = state*6364136223846793005 + 1
+		other[i] = int64(state)
+	}
+	probe("random", keys, other, builds, scans)
+}
+
 func textKeys(n, builds, scans int) {
 	names := make([]string, n)
 	other := make([]string, n)

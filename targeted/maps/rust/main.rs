@@ -107,6 +107,19 @@ fn probe<K: Eq + Hash + Clone>(label: &str, keys: &[K], other: &[K], builds: usi
     }
 }
 
+fn random_keys(n: usize, builds: usize, scans: usize) {
+    let mut keys = Vec::with_capacity(n);
+    let mut other = Vec::with_capacity(n);
+    let mut state = 125692_u64;
+    for _ in 0..n {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        keys.push(state as i64);
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        other.push(state as i64);
+    }
+    probe("random", &keys, &other, builds, scans);
+}
+
 fn ids(n: usize, builds: usize, scans: usize) {
     let mut keys = Vec::with_capacity(n);
     let mut state = 125692_u64;
@@ -176,5 +189,6 @@ fn main() {
     ids(24576, 4, 16);
     ids(28672, 4, 16);
     ids(196608, 1, 4);
+    random_keys(24576, 4, 16);
     text_keys(12288, 4, 16);
 }

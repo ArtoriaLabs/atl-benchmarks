@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 #ifdef FIXED
 from std.collections.maps.fixed import FixedMap
 #else
@@ -29,7 +29,7 @@ func build<const N>(keys int64[], seed int64) Result<int64> {
     return table.len
 }
 
-func measure<const N>(@borrow_mut b Bench, n, rounds int64) Result {
+func measure<const N>(@borrow_mut b testing.B, n, rounds int64) Result {
     label := f"n{n}"?
     defer label.destroy()
     var ids int64[N]
@@ -86,12 +86,12 @@ func measure<const N>(@borrow_mut b Bench, n, rounds int64) Result {
     }
     b.report(label, count, table.len, "update")?
     for i, key in keys {
-        assert(table[key]? == (i ^ rounds.wrap_sub(1)))
+        assert(table[key]? == (i ^ rounds.wrap_sub(1)))?
     }
 }
 
 @bench
-func small_maps(@borrow_mut b Bench) Result {
+func small_maps(@borrow_mut b testing.B) Result {
     measure<8>(b, 2, 131072)?
     measure<8>(b, 4, 65536)?
     measure<8>(b, 8, 32768)?

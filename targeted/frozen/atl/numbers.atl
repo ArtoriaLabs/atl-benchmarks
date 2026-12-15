@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 
 const costs := {
     0: 1, 1: 13, 2: 4, 3: 0,
@@ -49,7 +49,7 @@ func cost(op int32) int32 {
     return 0
 }
 
-func numbers(@borrow_mut b Bench, batch, passes int64) Result {
+func numbers(@borrow_mut b testing.B, batch, passes int64) Result {
     var state uint64 = 125692
     keys := List<int32>.new(batch)?
     defer keys.destroy()
@@ -77,5 +77,5 @@ func numbers(@borrow_mut b Bench, batch, passes int64) Result {
         }
     }
     b.report("opcode", count, sum, "static")?
-    assert(sum == expected)
+    assert(sum == expected)?
 }

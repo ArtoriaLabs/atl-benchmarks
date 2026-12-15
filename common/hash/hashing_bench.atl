@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 from bench.common.support.inputs import pattern
 
 // Compare binary digests by default. Add -D HEX to include string formatting
@@ -13,7 +13,7 @@ const sizes = int64[12]{
 #ifndef HEX
 @no_heap
 #endif
-func hash_input(@borrow_mut b Bench, input string, blake bool) Result<uint64> {
+func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64> {
     var checksum uint64
     if blake {
         for b.loop() {
@@ -43,7 +43,7 @@ func hash_input(@borrow_mut b Bench, input string, blake bool) Result<uint64> {
     return checksum
 }
 
-func measure(@borrow_mut b Bench, input string, blake bool) Result {
+func measure(@borrow_mut b testing.B, input string, blake bool) Result {
 #ifdef HEX
     label := blake ? "b3-hex" : "sha-hex"
 #else
@@ -54,7 +54,7 @@ func measure(@borrow_mut b Bench, input string, blake bool) Result {
 }
 
 @bench
-func hashing(@borrow_mut b Bench) Result {
+func hashing(@borrow_mut b testing.B) Result {
     data := pattern(16777216)?
     defer data.destroy()
     shift := b.sample_index() % sizes.len

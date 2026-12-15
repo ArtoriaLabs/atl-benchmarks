@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 from bench.targeted.frozen.atl.numbers import numbers
 from std.collections.map import Map
 
@@ -61,7 +61,7 @@ func dispatch(name string) int32 {
 }
 
 @bench
-func commands_by_name(@borrow_mut b Bench) Result {
+func commands_by_name(@borrow_mut b testing.B) Result {
     var rounds int64 = 32768
     keys := List<@owned string>.new(commands.len)?
     defer keys.destroy()
@@ -112,7 +112,7 @@ func commands_by_name(@borrow_mut b Bench) Result {
 }
 
 @bench
-func distributions(@borrow_mut b Bench) Result {
+func distributions(@borrow_mut b testing.B) Result {
     probe(b, "uniform", commands.keys(), false)?
     probe(b, "weighted", commands.keys(), true)?
     probe(b, "length", impossible.keys(), false)?
@@ -121,7 +121,7 @@ func distributions(@borrow_mut b Bench) Result {
 }
 
 @bench
-func opcodes(@borrow_mut b Bench) Result {
+func opcodes(@borrow_mut b testing.B) Result {
     numbers(b, batch, passes)?
 }
 
@@ -252,7 +252,7 @@ func stream(source string[], weighted bool) Result<List<@owned string>> {
     return keys
 }
 
-func probe(@borrow_mut b Bench, label string, source string[], weighted bool) Result {
+func probe(@borrow_mut b testing.B, label string, source string[], weighted bool) Result {
     keys := stream(source, weighted)?
     defer keys.destroy()
     count := keys.len.wrap_mul(passes)
@@ -278,7 +278,7 @@ func probe(@borrow_mut b Bench, label string, source string[], weighted bool) Re
 }
 
 @bench
-func shared_prefix(@borrow_mut b Bench) Result {
+func shared_prefix(@borrow_mut b testing.B) Result {
     keys := stream(renders.keys(), false)?
     defer keys.destroy()
     count := keys.len.wrap_mul(passes)

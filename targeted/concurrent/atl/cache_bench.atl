@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 from std.errors import CommonError
-from std.testing import Bench
+import std.testing
 from std.collections.safe import ExpiringMap, SafeMap
 from std.time import Duration, Instant, minute
 
@@ -22,14 +22,14 @@ func cache_batch(capacity int64) Result<int64> {
 }
 
 @bench
-func growing(@borrow_mut b Bench) Result {
+func growing(@borrow_mut b testing.B) Result {
     for b.loop() {
         b.checksum = b.checksum.wrap_add(cache_batch(0)?)
     }
 }
 
 @bench
-func reserved(@borrow_mut b Bench) Result {
+func reserved(@borrow_mut b testing.B) Result {
     for b.loop() {
         b.checksum = b.checksum.wrap_add(cache_batch(int64(keys))?)
     }
@@ -67,21 +67,21 @@ func serial_batch() Result<int64> {
 }
 
 @bench
-func serial(@borrow_mut b Bench) Result {
+func serial(@borrow_mut b testing.B) Result {
     for b.loop() {
         b.checksum = b.checksum.wrap_add(serial_batch()?)
     }
 }
 
 @bench
-func contended(@borrow_mut b Bench) Result {
+func contended(@borrow_mut b testing.B) Result {
     for b.loop() {
         b.checksum = b.checksum.wrap_add(contenders()?)
     }
 }
 
 @bench
-func clock(@borrow_mut b Bench) Result {
+func clock(@borrow_mut b testing.B) Result {
     for b.loop() {
         start := Instant.now()
         for i in 0..8192 {
@@ -120,7 +120,7 @@ func access_batch(map SafeMap<int32, int32>, writing bool, generation int32) Res
     return sum.wrap_add(first.join()?).wrap_add(second.join()?)
 }
 
-func shared_access(@borrow_mut b Bench, writing bool) Result {
+func shared_access(@borrow_mut b testing.B, writing bool) Result {
     map := SafeMap<int32, int32>.new(int64(keys))?
     defer map.destroy()
     _ = populate(map)?
@@ -132,12 +132,12 @@ func shared_access(@borrow_mut b Bench, writing bool) Result {
 }
 
 @bench
-func readers(@borrow_mut b Bench) Result {
+func readers(@borrow_mut b testing.B) Result {
     shared_access(b, false)?
 }
 
 @bench
-func mixed(@borrow_mut b Bench) Result {
+func mixed(@borrow_mut b testing.B) Result {
     shared_access(b, true)?
 }
 
@@ -161,7 +161,7 @@ func snapshot_batch(map SafeMap<int32, int32>) Result<int64> {
 }
 
 @bench
-func snapshots(@borrow_mut b Bench) Result {
+func snapshots(@borrow_mut b testing.B) Result {
     map := SafeMap<int32, int32>.new(int64(keys))?
     defer map.destroy()
     _ = populate(map)?

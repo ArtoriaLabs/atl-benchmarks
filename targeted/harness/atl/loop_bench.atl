@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 
 #ifndef ROUNDS
 #define ROUNDS 16777216
@@ -10,7 +10,7 @@ from std.testing import Bench
 const rounds int64 = ROUNDS
 
 @bench @no_heap
-func add_loop(@borrow_mut b Bench) {
+func add_loop(@borrow_mut b testing.B) {
     var sum uint32
     for b.loop() {
         sum = sum.wrap_add(21)
@@ -19,7 +19,7 @@ func add_loop(@borrow_mut b Bench) {
 }
 
 @bench
-func add_batch(@borrow_mut b Bench) Result {
+func add_batch(@borrow_mut b testing.B) Result {
     var sum uint32
     b.start()?
     for i in int64(0)..rounds {
@@ -29,7 +29,7 @@ func add_batch(@borrow_mut b Bench) Result {
 }
 
 @bench @no_heap
-func mix_loop(@borrow_mut b Bench) {
+func mix_loop(@borrow_mut b testing.B) {
     var state uint32 = 42
     for b.loop() {
         state = (state ^ (state >> 13)).wrap_mul(16777619)
@@ -38,7 +38,7 @@ func mix_loop(@borrow_mut b Bench) {
 }
 
 @bench
-func mix_batch(@borrow_mut b Bench) Result {
+func mix_batch(@borrow_mut b testing.B) Result {
     var state uint32 = 42
     b.start()?
     for i in int64(0)..rounds {

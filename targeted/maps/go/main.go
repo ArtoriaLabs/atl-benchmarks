@@ -10,5 +10,6 @@ func main() {
 	ids(24576, 4, 16)
 	ids(28672, 4, 16)
 	ids(196608, 1, 4)
+	randomKeys(24576, 4, 16)
 	textKeys(12288, 4, 16)
 }

@@ -7,7 +7,7 @@ from std.collections.maps.grouped import GroupedMap as Table
 from std.collections.map import Map as Table
 #endif
 from std.collections.string_table import StringTable
-from std.testing import Bench
+import std.testing
 
 func construct<K>(keys K[], reserve int64) Result<int64> {
     table := Table<K, int64>.new(reserve)?
@@ -39,7 +39,7 @@ func rotate<K>(@borrow_mut table Table<K, int64>, outgoing, incoming K[]) Result
     return removed
 }
 
-func probe<K>(@borrow_mut b Bench, label string, keys, other K[], builds, scans int64) Result {
+func probe<K>(@borrow_mut b testing.B, label string, keys, other K[], builds, scans int64) Result {
     n := keys.len
     count := n.wrap_mul(scans)
     inserts := n.wrap_mul(builds)
@@ -99,14 +99,14 @@ func probe<K>(@borrow_mut b Bench, label string, keys, other K[], builds, scans 
         removed = removed.wrap_add(rotate<K>(table, other, keys)?)
     }
     b.report(label, inserts.wrap_mul(2), removed, "churn")?
-    assert(removed == inserts.wrap_mul(2) && table.len() == n)
+    assert(removed == inserts.wrap_mul(2) && table.len() == n)?
     for i, key in keys {
-        assert(table[key]? == i)
+        assert(table[key]? == i)?
     }
 
     if n >= 8 {
         for i in (n >> 3)..n {
-            assert(table.remove(keys[i]?)?)
+            assert(table.remove(keys[i]?)?)?
         }
         sum = 0
         b.start()?
@@ -120,7 +120,7 @@ func probe<K>(@borrow_mut b Bench, label string, keys, other K[], builds, scans 
 }
 
 // Fixed shuffle for repeatable key distributions. Misses differ by one.
-func ids(@borrow_mut b Bench, n, builds, scans int64) Result {
+func ids(@borrow_mut b testing.B, n, builds, scans int64) Result {
     keys := List<int64>.new(n)?
     defer keys.destroy()
     other := List<int64>.new(n)?
@@ -140,6 +140,23 @@ func ids(@borrow_mut b Bench, n, builds, scans int64) Result {
     probe<int64>(b, f"id{n}"?, keys.view(), other.view(), builds, scans)?
 }
 
+// Alternate successive states of a full-period generator. Unlike shuffled
+// IDs these keys exercise all 64 bits and have no fixed stride.
+func random_keys(@borrow_mut b testing.B, n, builds, scans int64) Result {
+    keys := List<int64>.new(n)?
+    defer keys.destroy()
+    other := List<int64>.new(n)?
+    defer other.destroy()
+    var state uint64 = 125692
+    for i in int64(0)..n {
+        state = state.wrap_mul(6364136223846793005).wrap_add(1)
+        keys.append_reserved(int64.wrap(state))?
+        state = state.wrap_mul(6364136223846793005).wrap_add(1)
+        other.append_reserved(int64.wrap(state))?
+    }
+    probe<int64>(b, "random", keys.view(), other.view(), builds, scans)?
+}
+
 func intern(names string[]) Result<int64> {
     pool := StringTable<int64>.new()?
     defer pool.destroy()
@@ -150,7 +167,7 @@ func intern(names string[]) Result<int64> {
     return sum
 }
 
-func strings(@borrow_mut b Bench, n, builds, scans int64) Result {
+func strings(@borrow_mut b testing.B, n, builds, scans int64) Result {
     names := List<@owned string>.new(n)?
     defer names.destroy()
     other := List<@owned string>.new(n)?
@@ -193,21 +210,22 @@ func strings(@borrow_mut b Bench, n, builds, scans int64) Result {
     b.report("intern", n.wrap_mul(scans), missed, "miss")?
     for i, key in names {
         id := index.find(key)?
-        assert(id == i.wrap_add(1) && index.key(id)? == key && index.value(id)? == i)
+        assert(id == i.wrap_add(1) && index.key(id)? == key && index.value(id)? == i)?
     }
 }
 
 @bench
-func maps(@borrow_mut b Bench) Result {
+func maps(@borrow_mut b testing.B) Result {
     ids(b, 4, 4096, 65536)?
     ids(b, 384, 128, 1024)?
     ids(b, 16384, 4, 16)?
     ids(b, 24576, 4, 16)?
     ids(b, 28672, 4, 16)?
     ids(b, 196608, 1, 4)?
+    random_keys(b, 24576, 4, 16)?
 }
 
 @bench
-func paths(@borrow_mut b Bench) Result {
+func paths(@borrow_mut b testing.B) Result {
     strings(b, 12288, 4, 16)?
 }

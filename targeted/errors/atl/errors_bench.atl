@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 from std.errors import CommonError
-from std.testing import Bench
+import std.testing
 
 @inline
 func advance(x uint32) uint32 {
@@ -14,7 +14,7 @@ func weighted(x, bias uint32) Result<uint32> {
     return checked(x * 2 + bias)
 }
 
-func math(@borrow_mut b Bench, n int64, bias uint32, label string) Result {
+func math(@borrow_mut b testing.B, n int64, bias uint32, label string) Result {
     var sum int64
     var x uint32 = 17
     b.start()?
@@ -69,7 +69,7 @@ func login(id uint32) Result<uint32, LoginError> {
     return user
 }
 
-func domain(@borrow_mut b Bench, n int64) Result {
+func domain(@borrow_mut b testing.B, n int64) Result {
     var sum int64
     var x uint32 = 17
     b.start()?
@@ -86,7 +86,7 @@ func domain(@borrow_mut b Bench, n int64) Result {
     b.report("domain", n, sum, "propagate")?
 }
 
-func indexing(@borrow_mut b Bench, n int64) Result {
+func indexing(@borrow_mut b testing.B, n int64) Result {
     var values int64[127]
     for i in int64(0)..values.len {
         values[i]? = i ^ 57
@@ -120,7 +120,7 @@ func visit(x uint32) Result {
     }
 }
 
-func cleanup(@borrow_mut b Bench, n int64) Result {
+func cleanup(@borrow_mut b testing.B, n int64) Result {
     calls = 0
     var failures int64
     var x uint32 = 17
@@ -135,7 +135,7 @@ func cleanup(@borrow_mut b Bench, n int64) Result {
     b.report("cleanup", n, calls ^ failures, "defer")?
 }
 
-func format_key(@borrow_mut b Bench, n int64) Result {
+func format_key(@borrow_mut b testing.B, n int64) Result {
     var x uint32 = 17
     var sum int64
     b.start()?
@@ -149,7 +149,7 @@ func format_key(@borrow_mut b Bench, n int64) Result {
 }
 
 @bench
-func errors(@borrow_mut b Bench) Result {
+func errors(@borrow_mut b testing.B) Result {
     n := int64(2097152)
     math(b, n, 1, "success")?
     math(b, n, 0x01000000, "rare")?

@@ -1,7 +1,7 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Compare testing.B and std.testing.Bench in fresh processes, with checked totals."""
+"""Compare testing.B and std.testing.B in fresh processes, with checked totals."""
 from measure import EXE, ordered, run
 from target import Target
 

@@ -8,10 +8,10 @@ Run `atl bench -count 5 atl-benchmarks/common/runtime` or select a function
 with `-filter`. Each `*_bench.atl` file runs independently. For example,
 
 ```atl
-from std.testing import Bench
+import std.testing
 
 @bench @no_heap
-func mix(@borrow_mut b Bench) {
+func mix(@borrow_mut b testing.B) {
     var x uint32 = 42
     for b.loop() {
         x = (x ^ (x >> 13)).wrap_mul(16777619)

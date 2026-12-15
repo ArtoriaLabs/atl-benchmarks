@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 from bench.common.support.inputs import lengths, pattern
 
 // Five batches per algorithm. Together they cover one million records
@@ -34,7 +34,7 @@ func scan(input string, start int64, blake bool) Result<uint64> {
 }
 
 @bench
-func stream(@borrow_mut b Bench) Result {
+func stream(@borrow_mut b testing.B) Result {
     var total, largest int64
     for size in lengths {
         total = total.try_add(size)?

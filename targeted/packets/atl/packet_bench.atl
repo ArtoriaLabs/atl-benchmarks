@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 
 @json @protobuf @binary
 struct Position {
@@ -26,7 +26,7 @@ struct Packet {
 const payload = `{"id":123456789,"name":"packet-π","active":true,"point":{"x":234,"y":567},"values":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}`
 
 @bench
-func json_decode(@borrow_mut b Bench) Result {
+func json_decode(@borrow_mut b testing.B) Result {
     for b.loop() {
         packet := json.decode<Packet>(payload)?
         b.checksum = b.checksum.wrap_add(packet.checksum())
@@ -35,7 +35,7 @@ func json_decode(@borrow_mut b Bench) Result {
 }
 
 @bench
-func json_encode(@borrow_mut b Bench) Result {
+func json_encode(@borrow_mut b testing.B) Result {
     packet := json.decode<Packet>(payload)?
     defer packet.destroy()
     for b.loop() {
@@ -46,7 +46,7 @@ func json_encode(@borrow_mut b Bench) Result {
 }
 
 @bench
-func protobuf_decode(@borrow_mut b Bench) Result {
+func protobuf_decode(@borrow_mut b testing.B) Result {
     sample := json.decode<Packet>(payload)?
     defer sample.destroy()
     wire := protobuf.encode(sample)?
@@ -59,7 +59,7 @@ func protobuf_decode(@borrow_mut b Bench) Result {
 }
 
 @bench
-func protobuf_encode(@borrow_mut b Bench) Result {
+func protobuf_encode(@borrow_mut b testing.B) Result {
     packet := json.decode<Packet>(payload)?
     defer packet.destroy()
     for b.loop() {
@@ -70,7 +70,7 @@ func protobuf_encode(@borrow_mut b Bench) Result {
 }
 
 @bench
-func binary_decode(@borrow_mut b Bench) Result {
+func binary_decode(@borrow_mut b testing.B) Result {
     sample := json.decode<Packet>(payload)?
     defer sample.destroy()
     wire := binary.encode(sample)?
@@ -83,7 +83,7 @@ func binary_decode(@borrow_mut b Bench) Result {
 }
 
 @bench
-func binary_encode(@borrow_mut b Bench) Result {
+func binary_encode(@borrow_mut b testing.B) Result {
     packet := json.decode<Packet>(payload)?
     defer packet.destroy()
     for b.loop() {

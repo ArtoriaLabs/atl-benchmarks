@@ -1,7 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.testing import Bench
+import std.testing
 
 const steps int32 = 12000000
 
@@ -27,7 +27,7 @@ func integrate(initial, velocity float64, count int32) float64 {
 }
 
 @bench
-func integer_math(@borrow_mut b Bench) Result {
+func integer_math(@borrow_mut b testing.B) Result {
     var bits uint64 = 42
     for b.loop() {
         bits = mix(bits, steps)
@@ -36,7 +36,7 @@ func integer_math(@borrow_mut b Bench) Result {
 }
 
 @bench
-func float_math(@borrow_mut b Bench) Result {
+func float_math(@borrow_mut b testing.B) Result {
     position := 1.0
     for b.loop() {
         position = integrate(position, 0.1, steps)
