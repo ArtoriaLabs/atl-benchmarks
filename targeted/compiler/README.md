@@ -9,14 +9,14 @@ Phase and allocation rows use release mode. The allocation pass runs separately.
 
 | Self-build | Windows | Linux |
 | --- | ---: | ---: |
-| Release wall, ms | 158.67 | 422.95 |
-| Debug wall, ms | 144.98 | 446.62 |
-| Load + parse, ms | 53.47 | 108.00 |
-| Resolve, ms | 4.53 | 18.39 |
-| Analyze + x64, ms | 63.61 | 217.11 |
+| Release wall, ms | 158.67 | 382.13 |
+| Debug wall, ms | 144.98 | 415.06 |
+| Load + parse, ms | 53.47 | 102.87 |
+| Resolve, ms | 4.53 | 17.17 |
+| Analyze + x64, ms | 63.61 | 201.45 |
 | Optimize, ms | 4.93 | 13.69 |
-| Encode, ms | 7.13 | 30.55 |
-| Serialize object, ms | 0.48 | 3.67 |
+| Encode, ms | 7.13 | 28.45 |
+| Serialize object, ms | 0.48 | 3.15 |
 | Heap requests | 4,109 | 4,054 |
 | Requested MiB | 116.87 | 116.83 |
 | Release object, bytes | 1,235,041 | 1,423,760 |
@@ -34,12 +34,12 @@ Go uses a warm standard library. Rust uses Cargo. Each tool keeps its own cache.
 
 | Build | Windows | Linux | Windows KiB |
 | --- | ---: | ---: | ---: |
-| ATL release | 68.1 / 52.5 / 13.2 | 133.6 / 5.3 / 5.5 | 191.5 |
-| Go release | 1,376.0 / 248.4 / 176.4 | 2,584.9 / 143.8 / 146.3 | 2,047.0 |
-| Rust release | 1,403.0 / 116.5 / 100.3 | — | 250.0 |
-| ATL debug | 68.4 / 51.5 / 14.1 | 147.9 / 5.8 / 6.3 | 542.3 |
-| Go debug | 1,173.5 / 295.4 / 181.6 | 1,709.6 / 136.9 / 125.9 | 2,364.0 |
-| Rust debug | 819.7 / 115.4 / 113.6 | — | 461.0 |
+| ATL release | 68.1 / 52.5 / 13.2 | 126.9 / 4.6 / 4.8 | 191.5 |
+| Go release | 1,376.0 / 248.4 / 176.4 | 2,278.8 / 118.4 / 117.2 | 2,047.0 |
+| Rust release | 1,403.0 / 116.5 / 100.3 | 2,684.0 / 45.1 / 43.8 | 250.0 |
+| ATL debug | 68.4 / 51.5 / 14.1 | 140.7 / 5.7 / 5.7 | 542.3 |
+| Go debug | 1,173.5 / 295.4 / 181.6 | 1,559.9 / 114.3 / 123.3 | 2,364.0 |
+| Rust debug | 819.7 / 115.4 / 113.6 | 873.5 / 43.4 / 43.6 | 461.0 |
 
 ## Macro cost
 
@@ -59,5 +59,4 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --sa
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --samples 7 --only macros --out .local-build/perf/macros.json
 ```
 
-Use `--only self` to isolate the compiler, or `--only project --files 512
---functions 4` to spread the workload across more files.
+Use `--only self` to isolate the compiler, or `--only project --files 512 --functions 4` to spread the workload across more files.

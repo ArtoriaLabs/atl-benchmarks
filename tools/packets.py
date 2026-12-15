@@ -22,15 +22,26 @@ def declarations(folder, lang, count):
     """Both entry points load identical declarations, including the root."""
     folder.mkdir()
     atl = lang == "atl"
-    manifest = "module packets\n" if atl else "module packets\n\ngo 1.24\n"
-    (folder / ("atl.mod" if atl else "go.mod")).write_text(manifest)
-    lines = [] if atl else ["package main", ""]
+    rust = lang == "rust"
+    if rust:
+        for file in ("Cargo.toml", "Cargo.lock"):
+            shutil.copyfile(TOPIC / "rust" / file, folder / file)
+        lines = ["#![allow(dead_code)]", "use serde::Deserialize;", ""]
+    else:
+        manifest = "module packets\n" if atl else "module packets\n\ngo 1.24\n"
+        (folder / ("atl.mod" if atl else "go.mod")).write_text(manifest)
+        lines = [] if atl else ["package main", ""]
 
     def record(name, fields):
         if atl:
             lines.extend(("@json", f"struct {name} {{"))
             for field, typ in fields:
                 lines.append(f"    var {field} {typ}")
+        elif rust:
+            types = {"int64": "i64", "int32": "i32", "string": "String"}
+            lines.extend(("#[derive(Default, Deserialize)]", "#[serde(default)]", f"pub struct {name} {{"))
+            for field, typ in fields:
+                lines.append(f"    pub {field}: {types.get(typ, typ)},")
         else:
             lines.append(f"type {name} struct {{")
             for field, typ in fields:
@@ -50,9 +61,11 @@ def declarations(folder, lang, count):
             record(packet, scalars)
             fields.append((f"p{i}", packet))
         record(group, fields)
-        groups.append((f"g{offset}", f"List<{group}>" if atl else f"[]{group}"))
+        sequence = {"atl": f"List<{group}>", "go": f"[]{group}", "rust": f"Vec<{group}>"}
+        groups.append((f"g{offset}", sequence[lang]))
     record("Catalog", groups)
-    (folder / f"schema.{lang}").write_text("\n".join(lines))
+    extension = "rs" if rust else lang
+    (folder / f"schema.{extension}").write_text("\n".join(lines))
 
 
 def entry(lang, all_types, seed):
@@ -77,6 +90,15 @@ func decode() Result {{
     println({path}.id)
 }}
 """
+    if lang == "rust":
+        path = "value.g0[0].p0" if all_types else "value"
+        return f"""mod schema;
+
+fn main() {{
+    let value: schema::{typ} = serde_json::from_str(r#"{payload}"#).unwrap();
+    println!("{{}}", {path}.id);
+}}
+"""
     path = "value.G0[0].P0" if all_types else "value"
     return f"""package main
 
@@ -94,6 +116,8 @@ func main() {{
 
 def catalog(args, work, rows):
     builds = [("atl", "atl", args.atl), ("go", "go", "go")]
+    if not args.no_rust:
+        builds.append(("rust", "rust", "cargo"))
     if args.baseline:
         builds.append(("before", "atl", args.baseline))
     for label, lang, _ in builds:
@@ -105,14 +129,18 @@ def catalog(args, work, rows):
             seed += 1
             for label, lang, compiler in ordered(builds, iteration):
                 folder = work / label
-                source = folder / f"main.{lang}"
+                source = folder / ("main.rs" if lang == "rust" else f"main.{lang}")
                 source.write_text(entry(lang, variant == "all", seed))
                 binary = folder / ("program" + EXE)
-                if lang == "atl":
-                    cmd = [compiler, "build", "-release", "-timings", "-cache", folder / "cache"]
+                if lang == "rust":
+                    cmd = [compiler, "build", "--release", "--locked"]
+                    binary = folder / "target" / "release" / ("packet-benchmark" + EXE)
                 else:
-                    cmd = [compiler, "build", "-ldflags=-s -w"]
-                cmd.extend(["-o", binary, "."])
+                    if lang == "atl":
+                        cmd = [compiler, "build", "-release", "-timings", "-cache", folder / "cache"]
+                    else:
+                        cmd = [compiler, "build", "-ldflags=-s -w"]
+                    cmd.extend(["-o", binary, "."])
                 log, changed = run(*cmd, cwd=folder)
                 _, cached = run(*cmd, cwd=folder)
                 if int(run(binary)[0]) != seed:
