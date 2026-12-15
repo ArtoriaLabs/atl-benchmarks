@@ -41,7 +41,8 @@ def measure(args, work, target):
     go = work / ("go" + EXE)
     target.build_go(folder / "go", go)
     commands = {"go": [go, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]}
-    commands["rust"], commands["rust_mem"] = target.rust_pair(folder / "rust", work, str(args.n))
+    if not args.no_rust:
+        commands["rust"], commands["rust_mem"] = target.rust_pair(folder / "rust", work, str(args.n))
     for name, tool in (("current", args.atl), ("baseline", args.baseline), ("mem", args.atl)):
         if not tool:
             continue

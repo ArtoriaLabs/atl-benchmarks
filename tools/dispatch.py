@@ -33,7 +33,7 @@ def string_keys(pattern, n, atl):
     prefix, suffix = STRINGS[pattern]
     keys = [f'"{prefix}{1000+i}{suffix}"' for i in range(n)]
     if atl:
-        expr = f'f"{prefix}{{id + 1000}}{suffix}"'
+        expr = f'f"{prefix}{{id + 1000}}{suffix}"?'
     else:
         expr = f'"{prefix}" + strconv.FormatInt(1000+id, 10)'
         if suffix:
@@ -91,6 +91,42 @@ def classifier(keys, typ, bodies, atl):
     lines.append(tab + ("return result" if bodies else "return 0"))
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def rust_source(pattern, n):
+    template = ROOT / "targeted/frozen/rust/scale.rs.in"
+    if pattern in STRINGS:
+        keys, _ = string_keys(pattern, n, False)
+        prefix, suffix = STRINGS[pattern]
+        setup = f'format!("{prefix}{{}}{suffix}", id + 1000)'
+        if pattern == "mixed":
+            setup = f"if id == 0 {{ {keys[0]}.to_owned() }} else {{ {setup} }}"
+        typ, arg = "&str", "key"
+    else:
+        keys, assignment = integer_keys(pattern, n, False)
+        setup = assignment.split(" = ")[1]
+        typ, arg = "i64", "*key"
+
+    score_expr = "(id * 73 + 91) % 4093 + 1"
+    classifier = table = ""
+    if pattern in ("contains", "values"):
+        entries = ",\n".join(f"({key}, {score(i)}_i32)" for i, key in enumerate(keys))
+        table = f"let entries = std::collections::HashMap::from([{entries}]);"
+        lookup = "entries[key.as_str()]"
+        if pattern == "contains":
+            lookup = "i32::from(entries.contains_key(key.as_str()))"
+            score_expr = "1"
+    else:
+        arms = ",\n".join(f"{key} => {score(i)}" for i, key in enumerate(keys))
+        match = f"match key {{\n{arms},\n_ => 0,\n}}"
+        if pattern == "bodies":
+            match = f"let result = {match};\nresult"
+        classifier = f"fn classify(key: {typ}) -> i32 {{\n{match}\n}}\n"
+        lookup = f"classify({arg})"
+
+    return Template(template.read_text()).substitute(
+        COUNT=n, NAME=f"{pattern}{n}", SETUP=setup, TABLE=table, SCORE=score_expr, LOOKUP=lookup
+    ) + "\n" + classifier
 
 
 def source(pattern, n, lang):
@@ -176,11 +212,16 @@ def benchmark(work, args, pattern, n, rows):
     programs = compile_atl(work, tools, args.samples, key, rows, target)
     programs["go"] = work / ("go" + EXE)
     target.build_go(work, programs["go"])
+    if not args.no_rust:
+        source_path = work / "main.rs"
+        source_path.write_text(rust_source(pattern, n))
+        programs["rust"] = work / ("rust" + EXE)
+        target.build_rust(source_path, programs["rust"])
 
     reference = None
     for i in range(args.samples + 1):
         for name, program in ordered(list(programs.items()), i):
-            flags = [] if name == "go" else ["-raw"]
+            flags = [] if name in ("go", "rust") else ["-raw"]
             log, _ = target.run(program, *flags, go=name == "go")
             label, count, checksum, elapsed = log.split()
             if reference is None:
@@ -207,6 +248,7 @@ def main():
         for mod in ("atl.mod", "go.mod"):
             shutil.copyfile(ROOT / mod, work / mod)
         shutil.copytree(ROOT / "internal/meter", work / "internal/meter")
+        shutil.copyfile(ROOT / "internal/rust/meter.rs", work / "meter.rs")
         if args.only in (None, "scale"):
             for n in SIZES:
                 benchmark(work, args, "keys", n, rows)

@@ -1,0 +1,28 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+mod meter;
+
+use meter::Meter;
+
+fn main() {
+    let mut state = 125692_u64;
+    let mut keys = Vec::with_capacity(8192);
+    let mut expected = 0_i64;
+    for _ in 0..8192 {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let id = ((state >> 32) % $COUNT) as i64;
+        keys.push($SETUP);
+        expected += $SCORE;
+    }
+    $TABLE
+    let mut sum = 0;
+    let clock = Meter::start();
+    for _ in 0..16 {
+        for key in &keys {
+            sum += i64::from($LOOKUP);
+        }
+    }
+    clock.report("$NAME.hit", keys.len() * 16, sum);
+    assert_eq!(sum, expected * 16);
+}

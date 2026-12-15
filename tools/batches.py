@@ -23,10 +23,13 @@ def raw_results(log):
         yield name, int(n), int(checksum), int(ns) / int(n), calls, size
 
 
-def compare(args, work, rows, source, go_programs, names, expected):
-    folder = source.parent.parent / "rust"
-    timed, counted = Target().rust_pair(folder, work, str(args.n))
-    commands = {"rust": timed, "rust_mem": counted}
+def compare(args, work, rows, source, go_programs, names, expected, *, rust=None):
+    commands = {}
+    if not args.no_rust:
+        folder = source.parent.parent / "rust"
+        build = rust or Target().rust_pair
+        timed, counted = build(folder, work, str(args.n))
+        commands.update(rust=timed, rust_mem=counted)
     for name, binary in go_programs.items():
         commands[name] = [binary, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]
     for name, compiler in (("atl", args.atl), ("before", args.baseline)):

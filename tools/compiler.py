@@ -40,24 +40,55 @@ def generate(work, language, files, functions):
         chunk += f"func group{n}(x uint64) uint64 {{\n{calls}    return x\n}}\n"
         (folder / f"unit{n}.{language}").write_text(chunk)
     steps = "".join(f"    x = group{n}(x)\n" for n in range(files))
-    return prefix + body + "\nfunc main() {\n    x := uint64(SEED)\n" + steps + "    println(x)\n}\n"
+    signature = "func main() int32" if atl else "func main()"
+    status = "    return 0\n" if atl else ""
+    return prefix + body + f"\n{signature} {{\n    x := uint64(SEED)\n" + steps + "    println(x)\n" + status + "}\n"
+
+
+def generate_rust(work, files, functions):
+    folder = work / "rust"
+    folder.mkdir()
+    (folder / "Cargo.toml").write_text(
+        '[package]\nname="sample"\nversion="0.0.0"\nedition="2024"\n'
+        '[[bin]]\nname="sample"\npath="main.rs"\n[workspace]\n'
+    )
+    source = (ROOT / "targeted/compiler/rust/step.rs").read_text()
+    step = source[source.index("fn mix("):].strip()
+    units = []
+    for n in range(files):
+        units.append(f"mod unit{n};")
+        definitions = []
+        calls = []
+        for i in range(n * functions, (n + 1) * functions):
+            definitions.append(step.replace("mix(", f"mix{i}(").replace("12345", str(i * 997 + 1)))
+            calls.append(f"    x = mix{i}(x);")
+        group = [f"pub fn group{n}(mut x: u64) -> u64 {{", *calls, "    x", "}"]
+        (folder / f"unit{n}.rs").write_text("\n".join(definitions + group))
+    calls = [f"    x = unit{n}::group{n}(x);" for n in range(files)]
+    return "\n".join([*units, "fn main() {", "    let mut x = SEED_u64;", *calls, '    println!("{x}");', "}"])
 
 
 def synthetic(args, work, rows):
     # Fresh main on every pass invalidates the application package in both caches.
     templates = {lang: generate(work, lang, args.files, args.functions) for lang in ("go", "atl")}
+    if not args.no_rust:
+        templates["rust"] = generate_rust(work, args.files, args.functions)
     seed = secrets.randbelow(1 << 29)
     for mode in ("release", "debug"):
         for i in range(args.samples + 1):
             expected = None
-            for lang in ordered(["atl", "go"], i):
+            for lang in ordered(list(templates), i):
                 folder = work / lang
-                main = folder / ("main." + lang)
+                main = folder / ("main.rs" if lang == "rust" else "main." + lang)
                 main.write_text(templates[lang].replace("SEED", str(seed + i)))
                 out = folder / ("program" + EXE)
                 if lang == "go":
                     flags = ["-gcflags=-N -l"] if mode == "debug" else []
                     command = ["go", "build", *flags, "-o", out, "."]
+                elif lang == "rust":
+                    flags = ["--release"] if mode == "release" else []
+                    command = ["cargo", "build", "--offline", "--target-dir", folder / "target", *flags]
+                    out = folder / "target" / mode / ("sample" + EXE)
                 else:
                     command = [args.atl, "build", "-" + mode, "-cache", work / "cache", "-o", out, "."]
                 key = f"project.{mode}.{lang}"

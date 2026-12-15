@@ -38,10 +38,9 @@ def build(args, work, target):
     go = work / ("go" + EXE)
     target.build_go(folder / "go", go)
     entry, = (folder / "atl").glob("*_bench.atl")
-    programs = {
-        "go": ([go], [go, "alloc"]),
-        "rust": target.rust_pair(folder / "rust", work),
-    }
+    programs = {"go": ([go], [go, "alloc"])}
+    if not args.no_rust:
+        programs["rust"] = target.rust_pair(folder / "rust", work)
     tools = {"current": args.atl}
     if args.baseline:
         tools["baseline"] = args.baseline

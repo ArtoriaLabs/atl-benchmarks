@@ -5,6 +5,7 @@
 import argparse
 import json
 import secrets
+import shutil
 import tempfile
 from collections import defaultdict
 from pathlib import Path
@@ -62,7 +63,15 @@ def entry(lang, all_types, seed):
         path = "(value.g0[0]?).p0" if all_types else "value"
         return f"""from packets.schema import {typ}
 
-func main() Result {{
+func main() int32 {{
+    result := decode()
+    if result is Result.Err {{
+        return 1
+    }}
+    return 0
+}}
+
+func decode() Result {{
     value := json.decode<{typ}>(`{payload}`)?
     defer value.destroy()
     println({path}.id)
@@ -137,6 +146,19 @@ def go_bench(work, v2):
     return out
 
 
+def rust_bench(folder, work, rounds):
+    # Keep compiled dependencies across runs. Instrument only the second
+    # executable and keep the timing build on Rust's default allocator.
+    cache = work.parent / "packet-target"
+    commands = []
+    for suffix, flags in (("", []), ("-mem", ["--", "--cfg", "heap_stats"])):
+        run("cargo", "rustc", "--release", "--locked", "--target-dir", cache, *flags, cwd=folder)
+        binary = work / ("rust" + suffix + EXE)
+        shutil.copy2(cache / "release" / ("packet-benchmark" + EXE), binary)
+        commands.append([binary, rounds])
+    return commands
+
+
 def codecs(args, work, rows):
     programs = {"go": go_bench(work, False), "go2": go_bench(work, True)}
     names = {"Decode": "json_decode", "Encode": "json_encode"}
@@ -145,7 +167,7 @@ def codecs(args, work, rows):
         "protobuf_decode": 123457381, "protobuf_encode": 44,
         "binary_decode": 123457381, "binary_encode": 103,
     }
-    compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected)
+    compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected, rust=rust_bench)
 
 
 def main():
@@ -158,6 +180,7 @@ def main():
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
     parser.add_argument("--only", choices=["catalog", "codecs"])
+    parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rows = defaultdict(list)

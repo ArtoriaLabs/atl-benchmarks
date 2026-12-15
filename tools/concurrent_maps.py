@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--out", type=absolute, required=True)
     parser.add_argument("--n", type=positive, default=32)
     parser.add_argument("--samples", type=positive, default=9)
+    parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     topic = ROOT / "targeted" / "concurrent"
