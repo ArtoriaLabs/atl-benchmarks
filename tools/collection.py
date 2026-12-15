@@ -1,7 +1,7 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Measure matching workloads in ATL and Go. Fail on disagreeing checksums."""
+"""Measure matching workloads in ATL, Go and Rust. Fail on disagreeing checksums."""
 import argparse
 import tempfile
 from collections import defaultdict
@@ -11,6 +11,7 @@ from measure import EXE, ROOT, absolute, ordered, positive, save
 from target import Target, target_option
 
 VARIANTS = {
+    "errors": [],
     "maps": ["grouped"],
     "small-maps": ["fixed", "small"],
     "lists": [],
@@ -21,6 +22,8 @@ VARIANTS = {
 def allocation_free(label, variant):
     # Stable guarantees of these workloads. No machine-specific time limits.
     group, operation = label.rsplit(".", 1)
+    if group in {"math", "domain", "index", "cleanup"}:
+        return True
     if operation in {"hit", "miss", "update", "iterate", "sparse", "reuse", "fixed",
                      "static", "mutable", "switch", "contains"}:
         return True
@@ -35,7 +38,10 @@ def build(args, work, target):
     go = work / ("go" + EXE)
     target.build_go(folder / "go", go)
     entry, = (folder / "atl").glob("*_bench.atl")
-    programs = {"go": ([go], [go, "alloc"])}
+    programs = {
+        "go": ([go], [go, "alloc"]),
+        "rust": target.rust_pair(folder / "rust", work),
+    }
     tools = {"current": args.atl}
     if args.baseline:
         tools["baseline"] = args.baseline
@@ -64,8 +70,8 @@ def measure(programs, samples, target):
     for repeat in range(samples + 1):
         for name in ordered(list(programs), repeat):
             for counting, command in enumerate(programs[name]):
-                # ATL counts runtime requests deterministically. Sample one
-                # instrumented process. Go heap totals vary with GC activity.
+                # Use a separate instrumented pass. Only Go also needs
+                # repeated heap samples to account for GC activity.
                 if counting and name != "go" and repeat != 1:
                     continue
                 log, _ = target.run(*command, go=name == "go")
@@ -81,7 +87,7 @@ def measure(programs, samples, target):
                     case = f"{label}.{name}."
                     if counting:
                         calls, size = values[-2:]
-                        if (calls or size) and name != "go" and not name.endswith("baseline") and allocation_free(label, name):
+                        if (calls or size) and name not in {"go", "rust"} and not name.endswith("baseline") and allocation_free(label, name):
                             raise ValueError(f"{label}.{name} should not allocate, got {calls} requests, {size} B")
                         rows[case + "allocs"].append(calls)
                         rows[case + "bytes_per_op"].append(size / operations)

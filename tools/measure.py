@@ -64,6 +64,8 @@ def save(path, rows, samples, target=None):
         "medians": {key: round(median(series), 4) for key, series in rows.items()},
         "raw": rows,
     }
+    if any("rust" in key.split(".") for key in rows):
+        result["rust"] = run("rustc", "--version")[0]
     if target is not None:
         result.update(target.metadata())
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")

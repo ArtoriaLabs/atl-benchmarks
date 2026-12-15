@@ -3,7 +3,6 @@
 
 // Run with a fresh directory under .local-tmp, then build that directory
 // repeatedly with -timings. Every file contributes to the final checksum.
-from std.errors import CommonError
 from bench.common.support.inputs import lengths
 from std.fs.path import Path
 
@@ -22,7 +21,7 @@ func leaf(path Path, id int64, padding string) Result {
 }
 
 func group(root Path, index int64, padding string) Result<int64> {
-    path := root / f"g{index}"?
+    path := root.join(f"g{index}"?)?
     defer path.destroy()
     path.make_dirs()?
     imports := List<uint8>.new()?
@@ -33,11 +32,13 @@ func group(root Path, index int64, padding string) Result<int64> {
     for j in int64(0)..width {
         id := index.wrap_mul(width).wrap_add(j)
         sum = sum.wrap_add(id)
-        leaf(path / f"item{j}.atl"?, id, padding)?
+        file := f"item{j}.atl"?
+        defer file.destroy()
+        leaf(checked(path / file)?, id, padding)?
         imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
         body.extend(f"    total = total.wrap_add(v{j}())\n"?)?
     }
-    (path / "group.atl").write_text(f"{imports.text()}\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
+    (checked(path / "group.atl")?).write_text(f"{imports.text()}\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
     return sum
 }
 
@@ -61,9 +62,9 @@ func run() Result<void, Error> {
     dirs := root.directories()?
     defer dirs.destroy()
     if files.len || dirs.len {
-        return_err CommonError.InvalidValue
+        return_err Error.literal("benchmark output directory must be empty")
     }
-    (root / "atl.mod").write_text("module sample\n")?
+    (checked(root / "atl.mod")?).write_text("module sample\n")?
     padding := "x".repeat(8192)?
     defer padding.destroy()
     imports := List<uint8>.new()?
@@ -76,6 +77,6 @@ func run() Result<void, Error> {
         imports.extend(f"from sample.g{i}.group import value as g{i}\n"?)?
         body.extend(f"    total = total.wrap_add(g{i}())\n"?)?
     }
-    (root / "main.atl").write_text(f"{imports.text()}\nfunc main() {{\n    var total int64\n{body.text()}    assert(total == {expected})\n}}\n"?)?
+    (checked(root / "main.atl")?).write_text(f"{imports.text()}\nfunc main() int32 {{\n    var total int64\n{body.text()}    assert(total == {expected})\n    return 0\n}}\n"?)?
     println(groups * (width + 1) + 1, "sources in", root)
 }

@@ -1,10 +1,10 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Build the Go comparison on the host, run both programs on the same target."""
+"""Build native comparisons and run all programs on the same target."""
 from pathlib import Path
 
-from measure import ENV, run
+from measure import ENV, EXE, run
 
 
 class Target:
@@ -25,6 +25,22 @@ class Target:
                 env["GOEXPERIMENT"] = "nogreenteagc"
         action = ["test", "-c"] if self.go_test else ["build"]
         run("go", *action, *flags, "-o", binary, ".", cwd=folder, env=env)
+
+    def build_rust(self, source, binary, *, counted=False):
+        flags = ["--edition=2024", "-C", "opt-level=3", "-C", "codegen-units=1"]
+        if self.darling:
+            flags.extend(["--target", "x86_64-apple-darwin"])
+        if counted:
+            flags.extend(["--cfg", "heap_stats"])
+        run("rustc", *flags, source, "-o", binary)
+
+    def rust_pair(self, folder, work, *args):
+        commands = []
+        for suffix, counted in (("", False), ("-mem", True)):
+            binary = work / ("rust" + suffix + EXE)
+            self.build_rust(folder / "main.rs", binary, counted=counted)
+            commands.append([binary, *args])
+        return commands
 
     def run(self, *args, go=False):
         if not self.darling:
