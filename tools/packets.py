@@ -13,6 +13,7 @@ from pathlib import Path
 from allocations import compiler_meter
 from batches import compare
 from measure import ENV, EXE, ROOT, absolute, ordered, phase_times, positive, run, save
+from packet_dispatch import dispatch
 from target import Target
 
 TOPIC = ROOT / "targeted" / "packets"
@@ -31,16 +32,16 @@ def declarations(folder, lang, count):
         manifest = "module packets\n" if atl else "module packets\n\ngo 1.24\n"
         (folder / ("atl.mod" if atl else "go.mod")).write_text(manifest)
         if atl:
-            lines = ["from std.encoding.json import json_serializable, json_field", ""]
+            lines = ["import std.encoding.json", ""]
         else:
             lines = ["package main", ""]
 
     def record(name, fields):
         if atl:
-            lines.extend(("@json_serializable", f"struct {name} {{"))
+            lines.extend(("@json.json_serializable", f"struct {name} {{"))
             for field, typ in fields:
                 ownership = "@owned " if typ == "string" else ""
-                lines.append(f"    @json_field {ownership}var {field} {typ}")
+                lines.append(f"    @json.json_field {ownership}var {field} {typ}")
         elif rust:
             types = {"int64": "i64", "int32": "i32", "string": "String"}
             lines.extend(("#[derive(Default, Deserialize)]", "#[serde(default)]", f"pub struct {name} {{"))
@@ -212,15 +213,17 @@ def main():
     parser.add_argument("--records", type=positive, default=5500)
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
-    parser.add_argument("--only", choices=["catalog", "codecs"])
+    parser.add_argument("--only", choices=["catalog", "codecs", "dispatch"])
     parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rows = defaultdict(list)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
-        if args.only != "codecs":
+        if args.only in (None, "catalog"):
             catalog(args, Path(scratch), rows)
-        if args.only != "catalog":
+        if args.only in (None, "dispatch"):
+            dispatch(args, Path(scratch), rows)
+        if args.only in (None, "codecs"):
             codecs(args, Path(scratch), rows)
     save(args.out, rows, args.samples)
 
