@@ -1,0 +1,161 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.errors import CommonError
+from std.testing import Bench
+
+@inline
+func advance(x uint32) uint32 {
+    return unchecked(x * 1664525 + 1013904223)
+}
+
+@noheap
+func weighted(x, bias uint32) Result<uint32> {
+    return checked(x * 2 + bias)
+}
+
+func math(@borrow_mut b Bench, n int64, bias uint32, label string) Result {
+    var sum int64
+    var x uint32 = 17
+    b.start()?
+    for i in int64(0)..n {
+        x = advance(x)
+        value := switch weighted(x & 0x7fffffff, bias) {
+            .Success(v) => int64(v),
+            .Err(CommonError.Overflow) => int64(-1),
+            .Err(_) => int64(-2),
+        }
+        sum = sum.wrap_add(value)
+    }
+    b.report("math", n, sum, label)?
+}
+
+oneof StoreError {
+    Missing
+    Offline
+}
+
+oneof LoginError {
+    UnknownUser
+    Unavailable
+    Retry(seconds uint32)
+
+    @from_err
+    static func from_store(error StoreError) LoginError {
+        return switch error {
+            .Missing => .UnknownUser,
+            .Offline => .Unavailable,
+        }
+    }
+}
+
+@noheap
+func find(id uint32) Result<uint32, StoreError> {
+    if id == 0 {
+        return_err StoreError.Missing
+    }
+    if id == 1 {
+        return_err StoreError.Offline
+    }
+    return id
+}
+
+@noheap
+func login(id uint32) Result<uint32, LoginError> {
+    user := find(id)?
+    if user < 10 {
+        return_err LoginError.Retry(10 - user)
+    }
+    return user
+}
+
+func domain(@borrow_mut b Bench, n int64) Result {
+    var sum int64
+    var x uint32 = 17
+    b.start()?
+    for i in int64(0)..n {
+        x = advance(x)
+        value := switch login(x >> 22) {
+            .Success(id) => int64(id),
+            .Err(LoginError.UnknownUser) => int64(-1),
+            .Err(LoginError.Unavailable) => int64(-2),
+            .Err(LoginError.Retry(seconds)) => -int64(seconds),
+        }
+        sum = sum.wrap_add(value)
+    }
+    b.report("domain", n, sum, "propagate")?
+}
+
+func indexing(@borrow_mut b Bench, n int64) Result {
+    var values int64[127]
+    for i in int64(0)..values.len {
+        values[i]? = i ^ 57
+    }
+    var x uint32 = 17
+    var sum int64
+    b.start()?
+    for i in int64(0)..n {
+        x = advance(x)
+        value := switch checked(values[int64(x >> 25)]) {
+            .Success(v) => v,
+            .Err(_) => int64(-1),
+        }
+        sum = sum.wrap_add(value)
+    }
+    b.report("index", n, sum, "boundary")?
+}
+
+@private var calls int64
+
+@inline
+func count(x uint32) {
+    calls = calls.wrap_add(int64(x & 7))
+}
+
+@noheap
+func visit(x uint32) Result {
+    defer count(x)
+    if x < 0x01000000 {
+        return_err CommonError.InvalidValue
+    }
+}
+
+func cleanup(@borrow_mut b Bench, n int64) Result {
+    calls = 0
+    var failures int64
+    var x uint32 = 17
+    b.start()?
+    for i in int64(0)..n {
+        x = advance(x)
+        status := visit(x)
+        if status is Result.Err {
+            failures = failures.wrap_add(1)
+        }
+    }
+    b.report("cleanup", n, calls ^ failures, "defer")?
+}
+
+func format_key(@borrow_mut b Bench, n int64) Result {
+    var x uint32 = 17
+    var sum int64
+    b.start()?
+    for i in int64(0)..n {
+        x = advance(x)
+        text := f"user:{x}"?
+        defer text.destroy()
+        sum = sum.wrap_add(text.len)
+    }
+    b.report("text", n, sum, "format")?
+}
+
+@bench
+func errors(@borrow_mut b Bench) Result {
+    n := int64(2097152)
+    math(b, n, 1, "success")?
+    math(b, n, 0x01000000, "rare")?
+    math(b, n, 0x80000000, "dense")?
+    domain(b, n)?
+    indexing(b, n)?
+    cleanup(b, n)?
+    format_key(b, 131072)?
+}

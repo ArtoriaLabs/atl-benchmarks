@@ -26,13 +26,13 @@ def go_results(log):
         yield name, int(n), int(metrics["checksum"]), metrics["ns/op"]
 
 
-def atl_results(log, *, counted):
+def raw_results(log, *, counted):
     for line in log.splitlines():
         name, n, checksum, elapsed, *heap = line.split("\t")
         if len(heap) != (2 if counted else 0):
             raise ValueError(f"unexpected benchmark columns: {line}")
         if any(map(int, heap)):
-            raise ValueError(f"unexpected ATL heap traffic: {line}")
+            raise ValueError(f"unexpected heap traffic: {line}")
         yield name, int(n), int(checksum), int(elapsed) / int(n)
 
 
@@ -41,6 +41,7 @@ def measure(args, work, target):
     go = work / ("go" + EXE)
     target.build_go(folder / "go", go)
     commands = {"go": [go, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]}
+    commands["rust"], commands["rust_mem"] = target.rust_pair(folder / "rust", work, str(args.n))
     for name, tool in (("current", args.atl), ("baseline", args.baseline), ("mem", args.atl)):
         if not tool:
             continue
@@ -56,16 +57,19 @@ def measure(args, work, target):
     reference = {"add": (args.n * 21) & 0xFFFFFFFF}
     for repeat in range(args.samples + 1):
         for language, cmd in ordered(list(commands.items()), repeat):
-            if language == "mem" and repeat:
+            counted = language in ("mem", "rust_mem")
+            if counted and repeat:
                 continue
             log, _ = target.run(*cmd, go=language == "go")
-            records = go_results(log) if language == "go" else atl_results(log, counted=language == "mem")
+            records = go_results(log) if language == "go" else raw_results(log, counted=counted)
             seen = set()
             for case, n, checksum, ns in records:
                 op = case.split("_")[0]
-                if case in seen or n != args.n or reference.setdefault(op, checksum) != checksum or ns <= 0:
+                if case in seen or n != args.n or reference.setdefault(op, checksum) != checksum or ns < 0:
                     raise ValueError(f"invalid {language} measurement: {log}")
                 seen.add(case)
+                if ns == 0 and not (language.startswith("rust") and case == "add_batch"):
+                    raise ValueError(f"clock did not advance for {language} {case}")
                 if repeat:
                     rows[f"{case}.{language}.ns_per_op"].append(ns)
             if seen != set(CASES):

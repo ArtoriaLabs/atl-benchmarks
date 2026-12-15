@@ -3,6 +3,7 @@
 
 """Compare testing.B and std.testing.Bench in fresh processes, with checked totals."""
 from measure import EXE, ordered, run
+from target import Target
 
 
 def go_results(log, names):
@@ -15,7 +16,7 @@ def go_results(log, names):
         yield name, int(n), int(data["checksum"]), data["ns/op"], data["allocs/op"], data["B/op"]
 
 
-def atl_results(log):
+def raw_results(log):
     for line in log.splitlines():
         name, n, checksum, ns, *heap = line.split("\t")
         calls, size = [int(c) / int(n) for c in heap] if heap else (None, None)
@@ -23,7 +24,9 @@ def atl_results(log):
 
 
 def compare(args, work, rows, source, go_programs, names, expected):
-    commands = {}
+    folder = source.parent.parent / "rust"
+    timed, counted = Target().rust_pair(folder, work, str(args.n))
+    commands = {"rust": timed, "rust_mem": counted}
     for name, binary in go_programs.items():
         commands[name] = [binary, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]
     for name, compiler in (("atl", args.atl), ("before", args.baseline)):
@@ -43,7 +46,7 @@ def compare(args, work, rows, source, go_programs, names, expected):
                 continue
             output, _ = run(*command)
             go = lang in go_programs
-            results = go_results(output, names) if go else atl_results(output)
+            results = go_results(output, names) if go else raw_results(output)
             seen = set()
             for name, n, checksum, ns, calls, size in results:
                 if name in seen or n != args.n or checksum != expected[name] * n or ns <= 0:
