@@ -85,25 +85,52 @@ struct Message{i} {{
 """
 
 
-def typed_calls(count):
-    # Exercise both typed wrappers at each site. Bound individual stack frames.
+def typed_calls(count, operation="typed"):
+    # Bound stack use without making one helper per type.
     batches = range(0, count, 50)
+    if operation == "counted":
+        yield """var calls int64
+
+@inline
+func observed<T>(@borrow value T) Result<@owned string> {
+    calls = calls.wrap_add(1)
+    return pb.encode(value)
+}
+
+"""
     yield "func dispatch(data string) Result<int64> {\n    var total int64\n"
     for start in batches:
         yield f"    total = total.wrap_add(batch{start}(data)?)\n"
+    if operation == "counted":
+        yield f"    assert(calls == {count})?\n"
     yield "    return total\n}\n"
     for start in batches:
         yield f"\nfunc batch{start}(data string) Result<int64> {{\n    var total int64\n"
         for i in range(start, min(count, start + 50)):
+            target = f"protocol.Message{i}"
+            initial = f"pb.decode<{target}>(data)" if operation in ("typed", "decode") else f"{target}.new()"
             yield f"""    {{
-        value := pb.decode<protocol.Message{i}>(data)?
+        value := {initial}?
         defer value.destroy()
-        wire := pb.encode(value)?
-        defer wire.destroy()
-        assert(wire == data)?
-        total = total.wrap_add(wire.len)
-    }}
 """
+            if operation == "decode_into":
+                yield "        pb.decode_into(value, data)?\n"
+            if operation in ("decode", "decode_into"):
+                yield """        assert(value.number == 7 && value.title == "title" && value.values.len == 3)?
+        total = total.wrap_add(int64.wrap(value.number))
+"""
+            else:
+                expected = "data"
+                if operation != "typed":
+                    yield "        value.number = 7\n"
+                    expected = r'"\x08\x07"'
+                encode = "observed" if operation == "counted" else "pb.encode"
+                yield f"""        wire := {encode}(value)?
+        defer wire.destroy()
+        assert(wire == {expected})?
+        total = total.wrap_add(wire.len)
+"""
+            yield "    }\n"
         yield "    return total\n}\n"
 
 
@@ -126,20 +153,84 @@ def dispatch(args, work, rows):
         calls = "".join(typed_calls(count)) if label == "typed" else CATALOG
         (folder / "main.atl").write_text(HEADER + ENTRY + calls)
 
+    measure(args, work, rows, "dispatch", {label: 14 * count for label, count in variants.items()})
+
+
+def deep_schemas(records, groups):
+    """One marked record per key. The rest must not participate in its scope."""
+    yield HEADER + """import std.attributes as meta
+
+func main() int32 {
+    println(1)
+    return 0
+}
+
+"""
+    for i in range(groups):
+        yield f"""@meta.attribute(usage: meta.AttributeUsage.structure)
+struct owner{i} {{}}
+
+@meta.attribute(usage: meta.AttributeUsage.field, owner: owner{i})
+struct slot{i} {{
+    @meta.deep_unique var tag uint32
+}}
+
+@owner{i}
+struct Group{i} {{
+    @slot{i}(tag: 1) var x uint64
+    @slot{i}(tag: 2) var y uint64
+}}
+
+"""
+    for i in range(records):
+        yield f"struct Unrelated{i} {{ var x uint64 }}\n"
+
+
+def scaling(args, work, rows):
+    """Check individual typed operations and independently scale deep keys."""
+    expected = {}
+    schema = "".join(declarations(args.records, False))
+    for label, unit in (("encode", 2), ("decode", 7), ("decode_into", 7), ("counted", 2), ("catalog", 14)):
+        folder = work / label
+        folder.mkdir()
+        (folder / "atl.mod").write_text("module dispatch\n")
+        (folder / "protocol.atl").write_text(schema)
+        calls = CATALOG if label == "catalog" else "".join(typed_calls(args.records, label))
+        (folder / "main.atl").write_text(HEADER + ENTRY + calls)
+        expected[label] = unit * args.records
+
+    for count in sorted({max(1, args.records // 10), args.records}):
+        for groups in (1, 16, 64):
+            label = f"scopes{count}_keys{groups}"
+            folder = work / label
+            folder.mkdir()
+            (folder / "main.atl").write_text("".join(deep_schemas(count, groups)))
+            expected[label] = 1
+    measure(args, work, rows, "scaling", expected)
+
+
+def measure(args, work, rows, topic, expected):
     for i in range(args.samples + 1):
-        for label in ordered(variants, i):
+        for label in ordered(expected, i):
             folder = work / label
             binary = folder / ("dispatch" + EXE)
             log, elapsed = run(
                 args.atl, "build", "-release", "-timings", "-cache", folder / f"cache-{i}",
                 "-o", binary, "main.atl", cwd=folder,
             )
-            if int(run(binary)[0]) != 14 * variants[label]:
+            if int(run(binary)[0]) != expected[label]:
                 raise ValueError(f"incomplete dispatch for {label}")
             if b"Unrequested label" in binary.read_bytes():
                 raise ValueError(f"unrequested editor metadata in {label}")
+            if topic == "scaling":
+                for kind in ("function", "record"):
+                    match = re.search(rf"^generic {kind} instances (\d+)$", log, re.MULTILINE)
+                    if not match:
+                        raise ValueError(f"missing generic {kind} count from ATL -timings")
+                    if i:
+                        rows[f"{topic}.{label}.{kind}_instances"].append(int(match[1]))
             if i:
-                key = f"dispatch.{label}."
+                key = f"{topic}.{label}."
                 rows[key + "build_ms"].append(elapsed)
                 rows[key + "exe_bytes"].append(binary.stat().st_size)
                 for name, size in sizes(log):

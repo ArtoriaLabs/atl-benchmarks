@@ -13,7 +13,7 @@ from pathlib import Path
 from allocations import compiler_meter
 from batches import compare
 from measure import ENV, EXE, ROOT, absolute, ordered, phase_times, positive, run, save
-from packet_dispatch import dispatch
+from packet_dispatch import dispatch, scaling
 from target import Target
 
 TOPIC = ROOT / "targeted" / "packets"
@@ -213,7 +213,7 @@ def main():
     parser.add_argument("--records", type=positive, default=5500)
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
-    parser.add_argument("--only", choices=["catalog", "codecs", "dispatch"])
+    parser.add_argument("--only", choices=["catalog", "codecs", "dispatch", "scaling"])
     parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -223,6 +223,8 @@ def main():
             catalog(args, Path(scratch), rows)
         if args.only in (None, "dispatch"):
             dispatch(args, Path(scratch), rows)
+        if args.only in (None, "scaling"):
+            scaling(args, Path(scratch), rows)
         if args.only in (None, "codecs"):
             codecs(args, Path(scratch), rows)
     save(args.out, rows, args.samples)
