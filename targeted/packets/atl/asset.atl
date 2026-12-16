@@ -41,7 +41,7 @@ func check_list(info meta.FieldType) Result {
 }
 
 @private
-func write(view meta.RecordView) Result<@owned string> {
+func write(view meta.RecordView<field>) Result<@owned string> {
     out := List<uint8>.new(128)?
     @on_error defer out.destroy()
     write_record(out, view, 0)?
@@ -49,14 +49,11 @@ func write(view meta.RecordView) Result<@owned string> {
 }
 
 @private
-func write_record(@borrow_mut out List<uint8>, view meta.RecordView, depth int64) Result {
+func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, depth int64) Result {
     if depth >= depth_limit {
         return_err CommonError.CapacityExceeded
     }
-    if !meta.matches<field>(view) {
-        return_err CommonError.InvalidArgument
-    }
-    for row in view.fields<field>() {
+    for row in view.fields() {
         info := row.type_info()
         if info.is_optional() {
             return_err CommonError.InvalidArgument
@@ -88,7 +85,8 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView, depth int64
                 out.append(1)?
                 start := out.len
                 out.append_le(uint32(0))?
-                write_record(out, value.as_record()?, depth.wrap_add(1))?
+                child := meta.project<field>(value.as_record()?)?
+                write_record(out, child, depth.wrap_add(1))?
                 out.write_le(start, uint32.try_from(out.len.wrap_sub(start).wrap_sub(4))?)?
             default:
                 return_err CommonError.InvalidArgument
@@ -97,20 +95,17 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView, depth int64
 }
 
 @private
-func read(@borrow_mut view meta.MutableRecordView, data string) Result {
+func read(@borrow_mut view meta.MutableRecordView<field>, data string) Result {
     read_record(view, data, 0)?
 }
 
 @private
-func read_record(@borrow_mut view meta.MutableRecordView, data string, depth int64) Result {
+func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, depth int64) Result {
     if depth >= depth_limit {
         return_err CommonError.CapacityExceeded
     }
-    if !meta.matches<field>(view) {
-        return_err CommonError.InvalidArgument
-    }
     var pos int64
-    for row in view.fields<field>() {
+    for row in view.fields() {
         info := row.type_info()
         if info.is_optional() {
             return_err CommonError.InvalidArgument
@@ -155,7 +150,7 @@ func read_record(@borrow_mut view meta.MutableRecordView, data string, depth int
                     validate(text)?
                     row.set_string(text)?
                 } else {
-                    child := row.edit_record()?
+                    child := meta.project_mut<field>(row.edit_record()?)?
                     read_record(child, text, depth.wrap_add(1))?
                 }
                 pos = end
