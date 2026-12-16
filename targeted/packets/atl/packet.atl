@@ -1,0 +1,63 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.encoding.json
+import std.encoding.binary
+import std.encoding.protobuf
+import bench.targeted.packets.atl.asset
+
+@json.json_serializable
+@protobuf.protobuf_message
+@binary.binary_serializable
+@asset.record
+struct Position {
+    @json.json_field
+    @protobuf.protobuf_field(number: 1)
+    @binary.binary_field
+    @asset.field
+    var x int32
+    @json.json_field
+    @protobuf.protobuf_field(number: 2)
+    @binary.binary_field
+    @asset.field
+    var y int32
+}
+
+@json.json_serializable
+@protobuf.protobuf_message
+@binary.binary_serializable
+@asset.record
+struct Packet {
+    @json.json_field
+    @protobuf.protobuf_field(number: 1)
+    @binary.binary_field
+    @asset.field
+    var id int64
+    @json.json_field
+    @protobuf.protobuf_field(number: 2)
+    @binary.binary_field
+    @asset.field
+    @owned var name string
+    @json.json_field
+    @protobuf.protobuf_field(number: 3)
+    @binary.binary_field
+    @asset.field
+    var active bool
+    @json.json_field
+    @protobuf.protobuf_field(number: 4)
+    @binary.binary_field
+    @asset.field
+    var point Position
+    @json.json_field
+    @protobuf.protobuf_field(number: 5)
+    @binary.binary_field
+    @asset.field
+    var values List<int32>
+
+    @readonly
+    func checksum() int64 {
+        return this.id.wrap_add(this.name.len).wrap_add(int64(this.point.y)).wrap_add(this.values.len)
+    }
+}
+
+const payload = `{"id":123456789,"name":"packet-π","active":true,"point":{"x":234,"y":567},"values":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}`

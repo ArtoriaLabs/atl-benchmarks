@@ -25,7 +25,7 @@ def raw_results(log):
 
 def compare(args, work, rows, source, go_programs, names, expected, *, rust=None):
     commands = {}
-    if not args.no_rust:
+    if rust is not False and not args.no_rust:
         folder = source.parent.parent / "rust"
         build = rust or Target().rust_pair
         timed, counted = build(folder, work, str(args.n))

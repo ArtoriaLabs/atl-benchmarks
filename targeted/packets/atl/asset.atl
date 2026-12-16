@@ -1,0 +1,169 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// A small, independently implemented subset of the ordered binary format.
+// No internal packages or unchecked access to the record layout.
+import std.attributes as meta
+from std.errors import CommonError
+from std.text.utf8 import validate
+
+@meta.attribute(usage: meta.AttributeUsage.structure)
+struct record {}
+
+@meta.attribute(
+    usage: meta.AttributeUsage.field,
+    owner: record,
+    kinds: meta.FieldKinds.int32 | meta.FieldKinds.int64 | meta.FieldKinds.text |
+        meta.FieldKinds.boolean | meta.FieldKinds.record,
+)
+struct field {}
+
+const depth_limit int64 = 96
+
+@inline
+func encode<T>(@borrow value T) Result<@owned string> {
+    return meta.read<field>(value, write)
+}
+
+@inline
+func decode<T>(data string) Result<@owned T> {
+    return meta.create<T, field>(data, read)
+}
+
+@private
+func check_list(info meta.FieldType) Result {
+    if item := info.element() {
+        if item.kind() == meta.Kind.signed && item.size() == 4 {
+            return
+        }
+    }
+    return_err CommonError.InvalidArgument
+}
+
+@private
+func write(view meta.RecordView) Result<@owned string> {
+    out := List<uint8>.new(128)?
+    @on_error defer out.destroy()
+    write_record(out, view, 0)?
+    return out.take_string()
+}
+
+@private
+func write_record(@borrow_mut out List<uint8>, view meta.RecordView, depth int64) Result {
+    if depth >= depth_limit {
+        return_err CommonError.CapacityExceeded
+    }
+    if !meta.matches<field>(view) {
+        return_err CommonError.InvalidArgument
+    }
+    for row in view.fields<field>() {
+        info := row.type_info()
+        if info.is_optional() {
+            return_err CommonError.InvalidArgument
+        }
+        value := row.value()
+        if info.is_list() {
+            check_list(info)?
+            count := value.count()
+            out.append_le(uint32.try_from(count)?)?
+            out.extend(value.as_packed_le()?)?
+            continue
+        }
+        switch row.kind() {
+            case meta.Kind.signed:
+                n := value.as_int64()?
+                if info.size() == 4 {
+                    out.append_le(int32.try_from(n)?)?
+                } else {
+                    out.append_le(n)?
+                }
+            case meta.Kind.boolean:
+                out.append(value.as_bool()? ? uint8(1) : uint8(0))?
+            case meta.Kind.text:
+                text := value.as_string()?
+                validate(text)?
+                out.append_le(uint32.try_from(text.len)?)?
+                out.extend(text)?
+            case meta.Kind.record:
+                out.append(1)?
+                start := out.len
+                out.append_le(uint32(0))?
+                write_record(out, value.as_record()?, depth.wrap_add(1))?
+                out.write_le(start, uint32.try_from(out.len.wrap_sub(start).wrap_sub(4))?)?
+            default:
+                return_err CommonError.InvalidArgument
+        }
+    }
+}
+
+@private
+func read(@borrow_mut view meta.MutableRecordView, data string) Result {
+    read_record(view, data, 0)?
+}
+
+@private
+func read_record(@borrow_mut view meta.MutableRecordView, data string, depth int64) Result {
+    if depth >= depth_limit {
+        return_err CommonError.CapacityExceeded
+    }
+    if !meta.matches<field>(view) {
+        return_err CommonError.InvalidArgument
+    }
+    var pos int64
+    for row in view.fields<field>() {
+        info := row.type_info()
+        if info.is_optional() {
+            return_err CommonError.InvalidArgument
+        }
+        if info.is_list() {
+            check_list(info)?
+            count := int64(data.read_le<uint32>(pos)?)
+            pos = pos.wrap_add(4)
+            end := checked(pos + count * 4)?
+            row.set_packed_le(data.slice(pos, end)?)?
+            pos = end
+            continue
+        }
+        switch row.kind() {
+            case meta.Kind.signed:
+                if info.size() == 4 {
+                    row.set_int64(int64(data.read_le<int32>(pos)?))?
+                    pos = pos.wrap_add(4)
+                } else {
+                    row.set_int64(data.read_le<int64>(pos)?)?
+                    pos = pos.wrap_add(8)
+                }
+            case meta.Kind.boolean:
+                flag := data[pos]?
+                if flag > 1 {
+                    return_err CommonError.InvalidValue
+                }
+                row.set_bool(flag != 0)?
+                pos = pos.wrap_add(1)
+            case meta.Kind.text, meta.Kind.record:
+                if row.kind() == meta.Kind.record {
+                    if data[pos]? != 1 {
+                        return_err CommonError.InvalidValue
+                    }
+                    pos = pos.wrap_add(1)
+                }
+                size := int64(data.read_le<uint32>(pos)?)
+                pos = pos.wrap_add(4)
+                end := checked(pos + size)?
+                text := data.slice(pos, end)?
+                if row.kind() == meta.Kind.text {
+                    validate(text)?
+                    row.set_string(text)?
+                } else {
+                    child := row.edit_record()?
+                    read_record(child, text, depth.wrap_add(1))?
+                }
+                pos = end
+            default:
+                return_err CommonError.InvalidArgument
+        }
+    }
+    if pos != data.len {
+        return_err CommonError.InvalidValue
+    }
+}

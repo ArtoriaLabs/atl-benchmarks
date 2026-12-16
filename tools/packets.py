@@ -204,6 +204,12 @@ def codecs(args, work, rows):
     compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected, rust=rust_bench)
 
 
+def asset(args, work, rows):
+    # Same bytes as binary, implemented outside the SDK using public views.
+    expected = {"asset_decode": 123457381, "asset_encode": 103}
+    compare(args, work, rows, TOPIC / "atl" / "asset_bench.atl", {}, {}, expected, rust=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", type=absolute, required=True)
@@ -213,7 +219,7 @@ def main():
     parser.add_argument("--records", type=positive, default=5500)
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
-    parser.add_argument("--only", choices=["catalog", "codecs", "dispatch", "scaling"])
+    parser.add_argument("--only", choices=["catalog", "codecs", "dispatch", "scaling", "asset"])
     parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -227,6 +233,8 @@ def main():
             scaling(args, Path(scratch), rows)
         if args.only in (None, "codecs"):
             codecs(args, Path(scratch), rows)
+        if args.only in (None, "asset"):
+            asset(args, Path(scratch), rows)
     save(args.out, rows, args.samples)
 
 
