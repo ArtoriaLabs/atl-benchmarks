@@ -24,8 +24,7 @@ struct editor {
 }
 
 """
-ENTRY = r'''import std.attributes
-import std.encoding.protobuf as pb
+ENTRY = r'''import std.encoding.protobuf as pb
 import dispatch.protocol
 
 const sample = "\x08\x07\x12\x05title\x1a\x03\x01\x02\x03"
@@ -142,6 +141,14 @@ def sizes(log):
         yield name.replace(" ", "_"), int(match[1])
 
 
+def write_entry(folder, count, operation):
+    if operation == "catalog":
+        source = "import std.attributes\n" + ENTRY + CATALOG
+    else:
+        source = ENTRY + "".join(typed_calls(count, operation))
+    (folder / "main.atl").write_text(HEADER + source)
+
+
 def dispatch(args, work, rows):
     variants = {"one": 1, "shared": args.records, "varied": args.records, "typed": args.records}
     for label, count in variants.items():
@@ -150,13 +157,12 @@ def dispatch(args, work, rows):
         (folder / "atl.mod").write_text("module dispatch\n")
         schema = "".join(declarations(count, label == "varied"))
         (folder / "protocol.atl").write_text(schema)
-        calls = "".join(typed_calls(count)) if label == "typed" else CATALOG
-        (folder / "main.atl").write_text(HEADER + ENTRY + calls)
+        write_entry(folder, count, "typed" if label == "typed" else "catalog")
 
     measure(args, work, rows, "dispatch", {label: 14 * count for label, count in variants.items()})
 
 
-def deep_schemas(records, groups):
+def group_schemas(records, groups):
     """One marked record per key. The rest must not participate in its scope."""
     yield HEADER + """import std.attributes as meta
 
@@ -170,15 +176,23 @@ func main() int32 {
         yield f"""@meta.attribute(usage: meta.AttributeUsage.structure)
 struct owner{i} {{}}
 
-@meta.attribute(usage: meta.AttributeUsage.field, owner: owner{i})
+@meta.attribute(usage: meta.AttributeUsage.field | meta.AttributeUsage.variant, owner: owner{i})
 struct slot{i} {{
-    @meta.deep_unique var tag uint32
+    @meta.unique var tag uint32
+}}
+
+@meta.group_of(slot{i})
+struct group{i} {{}}
+
+oneof Choice{i} {{
+    @slot{i}(tag: 1) X(uint64)
+    @slot{i}(tag: 2) Y(uint64)
 }}
 
 @owner{i}
 struct Group{i} {{
-    @slot{i}(tag: 1) var x uint64
-    @slot{i}(tag: 2) var y uint64
+    @group{i} var choice Choice{i}?
+    @slot{i}(tag: 3) var z uint64
 }}
 
 """
@@ -187,7 +201,7 @@ struct Group{i} {{
 
 
 def scaling(args, work, rows):
-    """Check individual typed operations and independently scale deep keys."""
+    """Check individual typed operations and independently scale grouped keys."""
     expected = {}
     schema = "".join(declarations(args.records, False))
     for label, unit in (("encode", 2), ("decode", 7), ("decode_into", 7), ("counted", 2), ("catalog", 14)):
@@ -195,8 +209,7 @@ def scaling(args, work, rows):
         folder.mkdir()
         (folder / "atl.mod").write_text("module dispatch\n")
         (folder / "protocol.atl").write_text(schema)
-        calls = CATALOG if label == "catalog" else "".join(typed_calls(args.records, label))
-        (folder / "main.atl").write_text(HEADER + ENTRY + calls)
+        write_entry(folder, args.records, label)
         expected[label] = unit * args.records
 
     for count in sorted({max(1, args.records // 10), args.records}):
@@ -204,7 +217,7 @@ def scaling(args, work, rows):
             label = f"scopes{count}_keys{groups}"
             folder = work / label
             folder.mkdir()
-            (folder / "main.atl").write_text("".join(deep_schemas(count, groups)))
+            (folder / "main.atl").write_text("".join(group_schemas(count, groups)))
             expected[label] = 1
     measure(args, work, rows, "scaling", expected)
 
@@ -213,7 +226,9 @@ def measure(args, work, rows, topic, expected):
     for i in range(args.samples + 1):
         for label in ordered(expected, i):
             folder = work / label
-            binary = folder / ("dispatch" + EXE)
+            # Each sample writes a fresh image. Windows can keep the previous
+            # executable mapped briefly after the process exits.
+            binary = folder / (f"dispatch-{i}" + EXE)
             log, elapsed = run(
                 args.atl, "build", "-release", "-timings", "-cache", folder / f"cache-{i}",
                 "-o", binary, "main.atl", cwd=folder,
