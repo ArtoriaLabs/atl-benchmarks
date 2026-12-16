@@ -1,6 +1,7 @@
 # Compiler performance
 
 Medians of seven runs on Windows and five on the Linux VM.
+Application builds use 16 Windows samples.
 Arrows compare published ATL v0.0.7 results with v0.0.8.
 
 ## Compiler building itself
@@ -34,12 +35,12 @@ Go uses a warm standard library. Rust uses Cargo. Each tool keeps its own cache.
 
 | Build | Windows | Linux | Windows / Linux KiB |
 | --- | ---: | ---: | ---: |
-| ATL release | 59.6 → 64.3 / 47.1 → 54.2 / 11.4 → 12.4 | 127.8 → 127.4 / 5.0 → 5.4 / 4.4 → 4.9 | 191.5 / 196.3 |
-| Go release | 1,248.3 / 232.2 / 169.9 | 2,331.2 / 124.9 / 117.5 | 2,047.0 / 2,076.2 |
-| Rust release | 1,205.6 / 93.7 / 102.0 | 2,664.9 / 45.9 / 47.5 | 250.0 / 561.4 |
-| ATL debug | 59.0 → 74.1 / 45.7 → 61.9 / 13.0 → 14.1 | 127.2 → 127.1 / 5.1 → 5.5 / 5.3 → 5.0 | 542.3 / 433.0 |
-| Go debug | 1,061.3 / 376.6 / 182.5 | 1,565.8 / 113.3 / 109.2 | 2,364.5 / 2,382.1 |
-| Rust debug | 802.4 / 108.6 / 100.4 | 811.2 / 41.9 / 42.5 | 461.0 / 5,070.5 |
+| ATL release | 59.6 → 62.7 / 47.1 → 52.6 / 11.4 → 12.1 | 127.8 → 127.4 / 5.0 → 5.4 / 4.4 → 4.9 | 191.5 / 196.3 |
+| Go release | 1,247.0 / 250.6 / 181.6 | 2,331.2 / 124.9 / 117.5 | 2,047.0 / 2,076.2 |
+| Rust release | 1,222.7 / 96.3 / 97.5 | 2,664.9 / 45.9 / 47.5 | 250.0 / 561.4 |
+| ATL debug | 59.0 → 69.4 / 45.7 → 52.9 / 13.0 → 13.3 | 127.2 → 127.1 / 5.1 → 5.5 / 5.3 → 5.0 | 542.3 / 433.0 |
+| Go debug | 1,163.0 / 301.2 / 182.2 | 1,565.8 / 113.3 / 109.2 | 2,364.5 / 2,382.1 |
+| Rust debug | 783.5 / 106.5 / 100.6 | 811.2 / 41.9 / 42.5 | 461.0 / 5,070.5 |
 
 ## Macro cost
 

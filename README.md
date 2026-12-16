@@ -30,11 +30,10 @@ heap totals. Only binaries are cached.
 
 ## Release measurements
 
-ATL v0.0.8, AMD64. Targeted tables use seven Windows samples and five
-Linux samples unless specified. Lists and fixed dispatch use 15 on both.
-Mutable maps use 15 on Windows and fallible operations use 15 on Linux.
-Packet sample counts vary by workload. Earlier numbers are the previous
-published v0.0.7 medians. Host load varies between runs.
+ATL v0.0.8, AMD64. Arrows start at the published v0.0.7 median.
+Targeted tables use seven Windows samples and five Linux samples unless
+specified. Lists use 15 on each. Repeat runs are pooled before taking
+the median. Host load varies between runs.
 
 Windows and Linux use Rust 1.92.0-nightly (`595b9a498`) with the default allocator.
 Instrumented builds count allocations. The packet workload pins Serde

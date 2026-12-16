@@ -50,7 +50,8 @@ schemas as Shared with 5,500 explicit pairs of decode and encode calls.
 
 The `-timings` code column excludes the linked runtime. Descriptors include
 catalogs and cleanup tables. Sizes and build times give **Windows / Linux**
-over seven Windows samples and five Linux samples. Descriptor bytes were identical on both targets.
+over seven Windows samples and five Linux samples.
+Descriptor bytes were identical on both targets.
 
 | Input | Program code B | Descriptors B | Executable KiB | Build ms |
 | --- | ---: | ---: | ---: | ---: |

@@ -2,24 +2,25 @@
 
 Median ns/lookup. Each workload uses matching inputs and verifies checksums.
 Both hosts show **ATL / Go / Rust**.
+Fixed workloads use 15 Windows and 30 Linux samples. Generated cases use seven and five.
 Arrows compare published ATL v0.0.7 timings with v0.0.8.
 
 ## Fixed workloads
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Fixed commands | 1.94 → 1.94 / 7.86 / 10.85 | 6.89 → 7.04 / 39.11 / 37.85 |
-| Mutable commands | 16.12 → 16.20 / 7.91 / 10.42 | 57.25 → 54.70 / 35.91 / 36.38 |
-| Command switch | 1.73 → 1.76 / 1.99 / 2.07 | 7.31 → 7.54 / 4.40 / 16.77 |
-| Command membership | 1.68 → 1.73 / 7.91 / 10.55 | 7.81 → 7.15 / 35.63 / 36.13 |
-| Uniform switch | 3.02 → 3.33 / 7.95 / 8.13 | 10.48 → 9.75 / 19.82 / 24.58 |
-| Weighted switch | 3.13 → 3.21 / 4.10 / 5.86 | 9.55 → 9.49 / 11.82 / 20.17 |
-| Different lengths | 0.74 → 0.74 / 3.70 / 2.18 | 4.52 → 3.80 / 8.40 / 10.80 |
-| Missing key | 1.21 → 1.23 / 6.80 / 7.40 | 5.13 → 5.11 / 15.73 / 19.47 |
-| Near miss | 3.16 → 2.79 / 7.83 / 7.38 | 11.05 → 9.10 / 19.46 / 20.06 |
-| Integer switch | 0.68 → 0.68 / 7.85 / 0.29 | 1.83 → 2.66 / 16.27 / 0.87 |
-| Integer table | 0.68 → 0.68 / 0.54 / 0.32 | 2.08 → 1.86 / 1.68 / 1.28 |
-| Shared prefix | 1.48 → 1.48 / 11.11 / 5.01 | 5.61 → 4.55 / 22.20 / 22.68 |
+| Fixed commands | 1.94 → 1.94 / 7.86 / 10.85 | 6.89 → 6.98 / 37.58 / 38.34 |
+| Mutable commands | 16.12 → 16.20 / 7.91 / 10.42 | 57.25 → 54.70 / 35.65 / 36.50 |
+| Command switch | 1.73 → 1.76 / 1.99 / 2.07 | 7.31 → 7.40 / 4.34 / 16.65 |
+| Command membership | 1.68 → 1.73 / 7.91 / 10.55 | 7.81 → 7.00 / 35.06 / 36.98 |
+| Uniform switch | 3.02 → 3.33 / 7.95 / 8.13 | 10.48 → 9.72 / 19.31 / 24.76 |
+| Weighted switch | 3.13 → 3.21 / 4.10 / 5.86 | 9.55 → 9.22 / 12.07 / 20.29 |
+| Different lengths | 0.74 → 0.74 / 3.70 / 2.18 | 4.52 → 3.96 / 8.33 / 10.69 |
+| Missing key | 1.21 → 1.23 / 6.80 / 7.40 | 5.13 → 5.13 / 14.96 / 19.49 |
+| Near miss | 3.16 → 2.79 / 7.83 / 7.38 | 11.05 → 9.14 / 19.03 / 19.91 |
+| Integer switch | 0.68 → 0.68 / 7.85 / 0.29 | 1.83 → 2.85 / 16.03 / 1.06 |
+| Integer table | 0.68 → 0.68 / 0.54 / 0.32 | 2.08 → 1.94 / 1.62 / 1.29 |
+| Shared prefix | 1.48 → 1.48 / 11.11 / 5.01 | 5.61 → 4.81 / 21.76 / 22.71 |
 
 The first four rows repeat 15 commands in order. Other rows use 8,192
 inputs and 32 passes. Weighted hits favor build, run, test and check.
