@@ -1,16 +1,18 @@
 # Fallible operations
 
-ATL v0.0.6, median ns/op. Windows shows **ATL / Go / Rust** and Linux **ATL / Go**.
+Median ns/op.
+Both hosts show **ATL / Go / Rust**.
+Arrows compare published ATL v0.0.6 timings with v0.0.7.
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Checked arithmetic, no failures | 2.82 / 1.59 / 0.47 | 5.29 / 2.50 |
-| Overflow about 1 in 256 | 2.70 / 1.60 / 0.83 | 4.93 / 2.22 |
-| Overflow about 1 in 2 | 2.70 / 4.38 / 0.78 | 4.18 / 6.82 |
-| Typed propagation | 3.46 / 2.11 / 1.56 | 16.60 / 5.14 |
-| Out of bounds 1 in 128 | 2.07 / 1.77 / 1.15 | 3.98 / 1.94 |
-| Scope cleanup | 2.08 / 3.11 / 0.80 | 8.22 / 21.85 |
-| Format user key | 85.52 / 42.77 / 145.33 | 190.64 / 185.12 |
+| Checked arithmetic, no failures | 2.82 → 2.34 / 1.57 / 0.44 | 5.29 → 3.89 / 2.09 / 0.85 |
+| Overflow about 1 in 256 | 2.70 → 2.34 / 1.59 / 0.76 | 4.93 → 3.83 / 2.05 / 1.40 |
+| Overflow about 1 in 2 | 2.70 → 2.35 / 4.16 / 0.71 | 4.18 → 3.61 / 6.55 / 1.39 |
+| Typed propagation | 3.46 → 2.80 / 1.93 / 1.33 | 16.60 → 15.57 / 4.83 / 2.55 |
+| Out of bounds 1 in 128 | 2.07 → 1.88 / 1.71 / 1.05 | 3.98 → 3.11 / 1.87 / 1.93 |
+| Scope cleanup | 2.08 → 1.94 / 2.88 / 0.71 | 8.22 → 8.77 / 17.80 / 1.31 |
+| Format user key | 85.52 → 71.48 / 41.49 / 121.78 | 190.64 → 172.50 / 141.87 / 283.16 |
 
 All languages run the same seeded input sequence and check the totals.
 The scalar cases run 2,097,152 times. Checked arithmetic doubles a masked

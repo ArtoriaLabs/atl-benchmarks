@@ -1,14 +1,15 @@
 # Benchmark loop cost
 
-ATL v0.0.6, median ns/update over 16,777,216 steps.
-Windows shows **ATL / Go / Rust** and Linux **ATL / Go**.
+Median ns/update over 16,777,216 steps.
+Both hosts show **ATL / Go / Rust**.
+Arrows compare published ATL v0.0.6 timings with v0.0.7.
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Add, loop | 0.823 / 1.769 / 0.235 | 2.352 / 2.295 |
-| Add, counted | 0.277 / 0.328 / <0.001 | 0.988 / 1.114 |
-| Mix, loop | 1.441 / 1.372 / 1.452 | 3.744 / 3.310 |
-| Mix, counted | 1.416 / 1.212 / 1.394 | 2.130 / 2.321 |
+| Add, loop | 0.823 → 0.750 / 1.702 / 0.242 | 2.352 → 2.277 / 2.252 / 2.139 |
+| Add, counted | 0.277 → 0.275 / 0.343 / <0.001 | 0.988 → 0.974 / 1.141 / <0.001 |
+| Mix, loop | 1.441 → 1.400 / 1.318 / 1.433 | 3.744 → 3.596 / 3.273 / 3.309 |
+| Mix, counted | 1.416 → 1.401 / 1.214 / 1.386 | 2.130 → 2.077 / 2.055 / 2.041 |
 
 ATL uses `b.loop()`, Go uses `b.Loop()` and Rust passes the updated
 value through `black_box` each time. Counted loops expose only the final

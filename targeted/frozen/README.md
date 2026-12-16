@@ -1,24 +1,25 @@
 # FrozenMap and switch dispatch
 
-ATL v0.0.6, median ns/lookup. Windows shows **ATL / Go / Rust** and Linux
-**ATL / Go**. Each workload uses matching inputs and verifies checksums.
+Median ns/lookup. Each workload uses matching inputs and verifies checksums.
+Both hosts show **ATL / Go / Rust**.
+Arrows compare published ATL v0.0.6 timings with v0.0.7.
 
 ## Fixed workloads
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Fixed commands | 1.94 / 7.98 / 10.95 | 6.81 / 35.50 |
-| Mutable commands | 16.67 / 8.14 / 10.36 | 55.12 / 35.65 |
-| Command switch | 1.74 / 1.96 / 2.10 | 6.41 / 4.06 |
-| Command membership | 1.70 / 8.12 / 10.91 | 6.84 / 35.60 |
-| Uniform switch | 3.29 / 8.54 / 8.22 | 9.64 / 18.86 |
-| Weighted switch | 3.33 / 4.11 / 5.94 | 8.63 / 11.26 |
-| Different lengths | 0.72 / 4.07 / 2.17 | 4.54 / 8.56 |
-| Missing key | 1.23 / 6.86 / 7.49 | 5.10 / 14.88 |
-| Near miss | 2.81 / 7.93 / 7.28 | 10.04 / 18.72 |
-| Integer switch | 0.68 / 7.95 / 0.29 | 3.46 / 16.32 |
-| Integer table | 0.68 / 0.56 / 0.32 | 1.37 / 1.44 |
-| Shared prefix | 1.49 / 10.42 / 4.87 | 4.90 / 22.63 |
+| Fixed commands | 1.94 → 1.94 / 7.84 / 10.59 | 6.81 → 7.27 / 34.14 / 38.09 |
+| Mutable commands | 16.67 → 16.12 / 7.99 / 10.03 | 55.12 → 55.35 / 36.35 / 36.62 |
+| Command switch | 1.74 → 1.73 / 1.96 / 2.06 | 6.41 → 6.55 / 5.06 / 18.15 |
+| Command membership | 1.70 → 1.68 / 7.97 / 10.29 | 6.84 → 7.15 / 34.22 / 35.65 |
+| Uniform switch | 3.29 → 3.02 / 8.25 / 8.10 | 9.64 → 9.55 / 18.74 / 22.99 |
+| Weighted switch | 3.33 → 3.13 / 4.03 / 5.80 | 8.63 → 9.66 / 10.63 / 19.52 |
+| Different lengths | 0.72 → 0.74 / 3.71 / 2.18 | 4.54 → 3.98 / 8.57 / 9.27 |
+| Missing key | 1.23 → 1.21 / 6.92 / 7.39 | 5.10 → 4.98 / 14.78 / 18.78 |
+| Near miss | 2.81 → 3.16 / 7.86 / 7.44 | 10.04 → 10.30 / 18.25 / 20.03 |
+| Integer switch | 0.68 → 0.68 / 7.85 / 0.29 | 3.46 → 1.98 / 15.40 / 1.04 |
+| Integer table | 0.68 → 0.68 / 0.54 / 0.32 | 1.37 → 2.17 / 1.36 / 1.29 |
+| Shared prefix | 1.49 → 1.48 / 10.55 / 4.83 | 4.90 → 5.06 / 21.39 / 21.48 |
 
 The first four rows repeat 15 commands in order. Other rows use 8,192
 inputs and 32 passes. Weighted hits favor build, run, test and check.
@@ -31,24 +32,24 @@ through encoding on Windows. Object sizes exclude the linked runtime.
 
 | Workload | Windows | Linux | Compile ms | Object bytes |
 | --- | ---: | ---: | ---: | ---: |
-| 2 strings | 1.72 / 4.13 / 3.51 | 6.73 / 8.82 | 3.20 | 13,777 |
-| 4 strings | 1.69 / 5.69 / 3.52 | 8.84 / 14.50 | 3.38 | 13,793 |
-| 8 strings | 1.65 / 8.04 / 5.37 | 6.52 / 19.46 | 3.10 | 13,835 |
-| 15 strings | 1.71 / 10.83 / 6.81 | 7.21 / 22.73 | 3.06 | 13,915 |
-| 16 strings | 1.73 / 11.98 / 7.45 | 5.73 / 24.25 | 3.05 | 13,907 |
-| 32 strings | 1.98 / 15.47 / 9.59 | 9.09 / 37.12 | 3.00 | 14,085 |
-| 64 strings | 1.99 / 17.92 / 14.06 | 8.15 / 44.43 | 3.11 | 14,361 |
-| 128 strings | 4.34 / 20.70 / 26.09 | 14.82 / 49.81 | 3.33 | 15,431 |
-| 256 strings | 4.00 / 26.50 / 55.80 | 13.63 / 55.56 | 3.42 | 17,007 |
-| 1024 strings | 3.88 / 39.84 / 292.86 | 11.34 / 75.00 | 4.09 | 26,231 |
-| 32 middle digits | 1.87 / 16.24 / 8.54 | 8.19 / 34.84 | 4.53 | 14,371 |
-| 128 long prefixes | 4.88 / 30.00 / 255.43 | 15.72 / 65.07 | 3.96 | 15,527 |
-| 32 mixed lengths | 2.29 / 14.82 / 10.91 | 11.26 / 38.25 | 3.22 | 14,483 |
-| 64 assignments | 12.76 / 18.38 / 15.32 | 29.33 / 43.87 | 3.21 | 15,339 |
-| 128 clustered integers | 3.25 / 21.24 / 16.75 | 9.35 / 43.28 | 3.18 | 15,629 |
-| 128 sparse integers | 1.51 / 18.03 / 16.20 | 7.91 / 39.19 | 3.20 | 15,613 |
-| 1,024 membership | 3.67 / 14.79 / 18.31 | 14.95 / 48.36 | 4.02 | 24,252 |
-| 1,024 values | 3.60 / 14.03 / 18.64 | 14.09 / 49.46 | 5.25 | 28,486 |
+| 2 strings | 1.72 → 1.68 / 3.87 / 3.20 | 6.73 → 6.92 / 8.85 / 8.69 | 3.02 | 13,777 |
+| 4 strings | 1.69 → 1.66 / 5.73 / 3.80 | 8.84 → 7.18 / 13.78 / 12.74 | 3.36 | 13,793 |
+| 8 strings | 1.65 → 1.64 / 7.96 / 5.37 | 6.52 → 7.08 / 18.85 / 15.28 | 3.16 | 13,835 |
+| 15 strings | 1.71 → 1.71 / 10.89 / 6.78 | 7.21 → 6.27 / 26.47 / 21.22 | 3.02 | 13,915 |
+| 16 strings | 1.73 → 1.70 / 11.10 / 6.12 | 5.73 → 8.78 / 26.29 / 23.36 | 3.20 | 13,907 |
+| 32 strings | 1.98 → 1.99 / 15.54 / 9.16 | 9.09 → 9.44 / 37.66 / 28.93 | 3.08 | 14,085 |
+| 64 strings | 1.99 → 1.99 / 17.80 / 14.15 | 8.15 → 9.13 / 41.56 / 44.66 | 3.15 | 14,361 |
+| 128 strings | 4.34 → 4.40 / 20.82 / 25.71 | 14.82 → 14.97 / 47.30 / 79.02 | 3.23 | 15,431 |
+| 256 strings | 4.00 → 3.75 / 25.61 / 54.91 | 13.63 → 11.54 / 53.88 / 122.91 | 3.29 | 17,007 |
+| 1024 strings | 3.88 → 3.24 / 33.81 / 207.57 | 11.34 → 11.99 / 71.79 / 520.48 | 4.02 | 26,231 |
+| 32 middle digits | 1.87 → 1.89 / 14.81 / 7.48 | 8.19 → 8.77 / 37.69 / 29.72 | 3.00 | 14,371 |
+| 128 long prefixes | 4.88 → 4.78 / 29.59 / 247.92 | 15.72 → 17.18 / 65.95 / 951.97 | 3.15 | 15,527 |
+| 32 mixed lengths | 2.29 → 2.34 / 14.93 / 11.07 | 11.26 → 10.57 / 37.19 / 29.53 | 3.15 | 14,483 |
+| 64 assignments | 12.76 → 13.16 / 17.84 / 14.35 | 29.33 → 26.42 / 43.58 / 44.85 | 3.19 | 15,339 |
+| 128 clustered integers | 3.25 → 2.48 / 17.92 / 14.81 | 9.35 → 9.22 / 39.25 / 36.25 | 3.19 | 15,629 |
+| 128 sparse integers | 1.51 → 1.60 / 17.71 / 16.25 | 7.91 → 8.57 / 50.93 / 50.97 | 3.25 | 15,613 |
+| 1,024 membership | 3.67 → 3.75 / 14.14 / 17.86 | 14.95 → 15.30 / 51.67 / 53.09 | 4.00 | 24,252 |
+| 1,024 values | 3.60 → 3.51 / 13.95 / 17.84 | 14.09 → 14.13 / 50.77 / 58.17 | 3.93 | 28,486 |
 
 Short strings look like `render.1000`. Long prefixes start with
 `engine.scene.materials.renderer.`. Most arms return constants. The
@@ -56,6 +57,6 @@ assignment case writes a local and returns it after the switch.
 The last two rows look up keys with a long shared prefix.
 
 ```sh
-python -B atl-benchmarks/tools/collection.py frozen --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/frozen.json
+python -B atl-benchmarks/tools/collection.py frozen --atl .local-build/toolchain/atl --samples 15 --out .local-build/perf/frozen.json
 python -B atl-benchmarks/tools/dispatch.py --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/dispatch.json
 ```
