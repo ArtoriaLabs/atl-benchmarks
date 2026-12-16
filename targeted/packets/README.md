@@ -45,7 +45,10 @@ Run `--only asset` with the development compiler and its matching SDK.
 Each build starts with an empty ATL cache. Every message is decoded,
 re-encoded and checked. The harness also checks that unused editor labels
 stay out of the executable. Shared and varied use one catalog loop. Varied
-changes the fourth field number of each schema. Typed uses the same
+changes the fourth field number but omits it from the timed bytes.
+An untimed check sends each tag, its predecessor and sparse tags across
+every wire-width boundary. Python supplies the reference bytes.
+Typed uses the same
 schemas as Shared with 5,500 explicit pairs of decode and encode calls.
 
 The `-timings` code column excludes the linked runtime. Descriptors include
@@ -64,7 +67,8 @@ Descriptor bytes were identical on both targets.
 
 Each row builds and runs 5,500 reachable messages. The counted wrapper
 increments a counter before encoding. The catalog uses dynamic dispatch.
-Compiler instance counts cover generic functions. Code at explicit call
+The runner rejects growth in generic function or record counts from
+10 records to 100 and the requested size. Code at explicit call
 sites still occupies space. Times give **Windows / Linux**.
 
 | Workload | Generic functions | Descriptors B | Build ms |

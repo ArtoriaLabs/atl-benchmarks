@@ -5,6 +5,7 @@
 import re
 
 from measure import EXE, ordered, phase_times, run
+from packet_checks import CHECK_WIRE, SPARSE, instances, require_shared, wire_pairs
 
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
@@ -59,14 +60,47 @@ func dispatch(data string) Result<int64> {
 """
 
 
-def declarations(count, varied):
+REPEATED = """func set_number(@borrow_mut view attributes.MutableRecordView<pb.protobuf_field>, number uint64) Result {
+    for field in view.fields() {
+        if field.attribute.number == 1 {
+            field.set_uint64(number)?
+        }
+    }
+}
+
+func number(view attributes.RecordView<pb.protobuf_field>) Result<uint64> {
+    for field in view.fields() {
+        if field.attribute.number == 1 {
+            return field.value().as_uint64()
+        }
+    }
+    return 0
+}
+
+func write_twice<T>(@borrow_mut value T) Result {
+    first := attributes.view_mut<pb.protobuf_field>(value)
+    set_number(first, 3)?
+    second := attributes.view_mut<pb.protobuf_field>(value)
+    set_number(second, 7)?
+}
+
+func read_twice<T>(@borrow value T) Result<uint64> {
+    a := number(attributes.view<pb.protobuf_field>(value))?
+    b := number(attributes.view<pb.protobuf_field>(value))?
+    return a.wrap_add(b)
+}
+
+"""
+
+
+def field_numbers(count):
+    for i in range(4, count + 4):
+        yield i if i < 19000 else i + 1000
+
+
+def declarations(numbers):
     yield HEADER + DECLARATIONS
-    for i in range(count):
-        # An absent fourth field keeps wire bytes identical across iterations.
-        # Vary only its number, so sharing must respect the schema's contents.
-        number = i + 4 if varied else 4
-        if number >= 19000:
-            number += 1000
+    for i, number in enumerate(numbers):
         yield f"""@packet(id: {1000 + i})
 @editor(label: "Unrequested label for message {i}")
 @pb.protobuf_message
@@ -87,6 +121,8 @@ struct Message{i} {{
 def typed_calls(count, operation="typed"):
     # Bound stack use without making one helper per type.
     batches = range(0, count, 50)
+    if operation == "repeated":
+        yield REPEATED
     if operation == "counted":
         yield """var calls int64
 
@@ -114,7 +150,13 @@ func observed<T>(@borrow value T) Result<@owned string> {
 """
             if operation == "decode_into":
                 yield "        pb.decode_into(value, data)?\n"
-            if operation in ("decode", "decode_into"):
+            if operation == "repeated":
+                yield """        write_twice(value)?
+        pair := read_twice(value)?
+        assert(pair == 14 && value.number == 7)?
+        total = total.wrap_add(int64.wrap(pair))
+"""
+            elif operation in ("decode", "decode_into"):
                 yield """        assert(value.number == 7 && value.title == "title" && value.values.len == 3)?
         total = total.wrap_add(int64.wrap(value.number))
 """
@@ -142,21 +184,33 @@ def sizes(log):
 
 
 def write_entry(folder, count, operation):
-    if operation == "catalog":
-        source = "import std.attributes\n" + ENTRY + CATALOG
-    else:
-        source = ENTRY + "".join(typed_calls(count, operation))
+    imports = "import std.attributes\n" if operation in ("catalog", "repeated") else ""
+    body = CATALOG if operation == "catalog" else "".join(typed_calls(count, operation))
+    source = imports + ENTRY + body
     (folder / "main.atl").write_text(HEADER + source)
 
 
+def prepare(folder, schema):
+    folder.mkdir()
+    (folder / "atl.mod").write_text("module dispatch\n")
+    (folder / "protocol.atl").write_text(schema)
+
+
 def dispatch(args, work, rows):
+    # The timed input omits the fourth field to keep the wire bytes equal.
+    # Separately exercise every varied tag, including widely spaced values.
+    numbers = sorted(set(field_numbers(args.records)).union(SPARSE))
+    folder = work / "wire"
+    prepare(folder, "".join(declarations(numbers)))
+    (folder / "main.atl").write_text(HEADER + CHECK_WIRE)
+    (folder / "wire.bin").write_bytes(b"".join(wire_pairs(numbers)))
+    build_and_run(args, folder, 0, len(numbers))
+
     variants = {"one": 1, "shared": args.records, "varied": args.records, "typed": args.records}
     for label, count in variants.items():
         folder = work / label
-        folder.mkdir()
-        (folder / "atl.mod").write_text("module dispatch\n")
-        schema = "".join(declarations(count, label == "varied"))
-        (folder / "protocol.atl").write_text(schema)
+        numbers = field_numbers(count) if label == "varied" else [4] * count
+        prepare(folder, "".join(declarations(numbers)))
         write_entry(folder, count, "typed" if label == "typed" else "catalog")
 
     measure(args, work, rows, "dispatch", {label: 14 * count for label, count in variants.items()})
@@ -202,13 +256,25 @@ struct Group{i} {{
 
 def scaling(args, work, rows):
     """Check individual typed operations and independently scale grouped keys."""
+    operations = {"encode": 2, "decode": 7, "decode_into": 7, "counted": 2, "repeated": 14, "catalog": 14}
+    controls = {}
+    for count in (10, 100):
+        schema = "".join(declarations([4] * count))
+        for label, unit in operations.items():
+            folder = work / f"control-{label}-{count}"
+            prepare(folder, schema)
+            write_entry(folder, count, label)
+            log, _, _ = build_and_run(args, folder, 0, unit * count)
+            if count == 10:
+                controls[label] = instances(log)
+            else:
+                require_shared(label, count, instances(log), controls[label])
+
     expected = {}
-    schema = "".join(declarations(args.records, False))
-    for label, unit in (("encode", 2), ("decode", 7), ("decode_into", 7), ("counted", 2), ("catalog", 14)):
+    schema = "".join(declarations([4] * args.records))
+    for label, unit in operations.items():
         folder = work / label
-        folder.mkdir()
-        (folder / "atl.mod").write_text("module dispatch\n")
-        (folder / "protocol.atl").write_text(schema)
+        prepare(folder, schema)
         write_entry(folder, args.records, label)
         expected[label] = unit * args.records
 
@@ -219,31 +285,34 @@ def scaling(args, work, rows):
             folder.mkdir()
             (folder / "main.atl").write_text("".join(group_schemas(count, groups)))
             expected[label] = 1
-    measure(args, work, rows, "scaling", expected)
+    measure(args, work, rows, "scaling", expected, controls)
 
 
-def measure(args, work, rows, topic, expected):
+def build_and_run(args, folder, iteration, expected):
+    # Windows can keep the previous image mapped briefly after process exit.
+    binary = folder / (f"dispatch-{iteration}" + EXE)
+    log, elapsed = run(
+        args.atl, "build", "-release", "-timings", "-cache", folder / f"cache-{iteration}",
+        "-o", binary, "main.atl", cwd=folder,
+    )
+    if int(run(binary, cwd=folder)[0]) != expected:
+        raise ValueError(f"incomplete dispatch for {folder.name}")
+    if b"Unrequested label" in binary.read_bytes():
+        raise ValueError(f"unrequested editor metadata in {folder.name}")
+    return log, elapsed, binary
+
+
+def measure(args, work, rows, topic, expected, controls=None):
     for i in range(args.samples + 1):
         for label in ordered(expected, i):
-            folder = work / label
-            # Each sample writes a fresh image. Windows can keep the previous
-            # executable mapped briefly after the process exits.
-            binary = folder / (f"dispatch-{i}" + EXE)
-            log, elapsed = run(
-                args.atl, "build", "-release", "-timings", "-cache", folder / f"cache-{i}",
-                "-o", binary, "main.atl", cwd=folder,
-            )
-            if int(run(binary)[0]) != expected[label]:
-                raise ValueError(f"incomplete dispatch for {label}")
-            if b"Unrequested label" in binary.read_bytes():
-                raise ValueError(f"unrequested editor metadata in {label}")
-            if topic == "scaling":
-                for kind in ("function", "record"):
-                    match = re.search(rf"^generic {kind} instances (\d+)$", log, re.MULTILINE)
-                    if not match:
-                        raise ValueError(f"missing generic {kind} count from ATL -timings")
-                    if i:
-                        rows[f"{topic}.{label}.{kind}_instances"].append(int(match[1]))
+            log, elapsed, binary = build_and_run(args, work / label, i, expected[label])
+            if controls:
+                counts = instances(log)
+                if label in controls:
+                    require_shared(label, args.records, counts, controls[label])
+                if i:
+                    for kind, value in counts.items():
+                        rows[f"{topic}.{label}.{kind}_instances"].append(value)
             if i:
                 key = f"{topic}.{label}."
                 rows[key + "build_ms"].append(elapsed)
