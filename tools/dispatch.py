@@ -9,7 +9,8 @@ from collections import defaultdict
 from pathlib import Path
 from string import Template
 
-from measure import EXE, ROOT, absolute, ordered, phase_times, positive, save
+from comparisons import Comparisons
+from measure import EXE, ROOT, absolute, ordered, phase_times, positive
 from target import Target, target_option
 
 SIZES = (2, 4, 8, 15, 16, 32, 64, 128, 256, 1024)
@@ -195,27 +196,30 @@ def compile_atl(work, tools, samples, key, rows, target):
                 rows[prefix + "compile_us"].append(sum(phases.values()))
                 rows[prefix + "object_bytes"].append(obj.stat().st_size)
     for name, compiler in tools:
-        binary = work / (name + EXE)
+        binary = work / (key + "-" + name + EXE)
         target.run(compiler, "link", work / (name + ".o"), compiler.parent / "runtime.o", binary)
         programs[name] = binary
     return programs
 
 
-def benchmark(work, args, pattern, n, rows):
+def benchmark(work, args, pattern, n, rows, comparisons, target):
     key = f"{pattern}{n}"
-    for lang in ("atl", "go"):
-        (work / ("main." + lang)).write_text(source(pattern, n, lang))
+    (work / "main.atl").write_text(source(pattern, n, "atl"))
+    topic = ROOT / "targeted/frozen"
+    go_inputs = [topic / "go/scale.go.in", ROOT / "go.mod", *(ROOT / "internal/meter").glob("*.go")]
+    rust_inputs = [topic / "rust/scale.rs.in", ROOT / "internal/rust/meter.rs"]
     tools = [("current", args.atl)]
     if args.baseline:
         tools.append(("baseline", args.baseline))
-    target = Target(args.darling)
     programs = compile_atl(work, tools, args.samples, key, rows, target)
-    programs["go"] = work / ("go" + EXE)
-    target.build_go(work, programs["go"])
-    if not args.no_rust:
+    if comparisons.needed(key, "go", go_inputs):
+        (work / "main.go").write_text(source(pattern, n, "go"))
+        programs["go"] = work / (key + "-go" + EXE)
+        target.build_go(work, programs["go"])
+    if comparisons.needed(key, "rust", rust_inputs):
         source_path = work / "main.rs"
         source_path.write_text(rust_source(pattern, n))
-        programs["rust"] = work / ("rust" + EXE)
+        programs["rust"] = work / (key + "-rust" + EXE)
         target.build_rust(source_path, programs["rust"])
 
     reference = None
@@ -233,6 +237,7 @@ def benchmark(work, args, pattern, n, rows):
                 raise ValueError(f"invalid dispatch measurement from {name}: {log}")
             if i:
                 rows[f"{key}.{name}.ns_per_op"].append(int(elapsed) / int(count))
+    comparisons.finish(rows, list(reference))
 
 
 def main():
@@ -245,23 +250,29 @@ def main():
     target_option(parser)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    rows = defaultdict(list)
+    target = Target(args.darling)
+    comparisons = Comparisons(args, __file__, target)
+    rows = {}
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as tmp:
         work = Path(tmp)
-        for mod in ("atl.mod", "go.mod"):
-            shutil.copyfile(ROOT / mod, work / mod)
-        shutil.copytree(ROOT / "internal/meter", work / "internal/meter")
-        shutil.copyfile(ROOT / "internal/rust/meter.rs", work / "meter.rs")
+        shutil.copyfile(ROOT / "atl.mod", work / "atl.mod")
+        if not args.atl_only:
+            shutil.copyfile(ROOT / "go.mod", work / "go.mod")
+            shutil.copytree(ROOT / "internal/meter", work / "internal/meter")
+            if not args.no_rust:
+                shutil.copyfile(ROOT / "internal/rust/meter.rs", work / "meter.rs")
+        cases = []
         if args.only in (None, "scale"):
-            for n in SIZES:
-                benchmark(work, args, "keys", n, rows)
+            cases.extend(("keys", n) for n in SIZES)
         if args.only in (None, "patterns"):
-            for pattern, n in PATTERNS:
-                benchmark(work, args, pattern, n, rows)
+            cases.extend(PATTERNS)
         if args.only in (None, "tables"):
-            for pattern, n in TABLES:
-                benchmark(work, args, pattern, n, rows)
-    save(args.out, rows, args.samples, Target(args.darling))
+            cases.extend(TABLES)
+        for pattern, n in cases:
+            measurements = defaultdict(list)
+            benchmark(work, args, pattern, n, measurements, comparisons, target)
+            rows.update(measurements)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":

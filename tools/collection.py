@@ -7,7 +7,8 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from measure import EXE, ROOT, absolute, ordered, positive, save
+from comparisons import Comparisons
+from measure import EXE, ROOT, absolute, ordered, positive
 from target import Target, target_option
 
 VARIANTS = {
@@ -33,13 +34,15 @@ def allocation_free(label, variant):
     return inline and int(group.removeprefix("n")) <= 8
 
 
-def build(args, work, target):
+def build(args, work, target, comparisons):
     folder = ROOT / "targeted" / args.topic
-    go = work / ("go" + EXE)
-    target.build_go(folder / "go", go)
     entry, = (folder / "atl").glob("*_bench.atl")
-    programs = {"go": ([go], [go, "alloc"])}
-    if not args.no_rust:
+    programs = {}
+    if comparisons.needed(args.topic, "go"):
+        go = work / ("go" + EXE)
+        target.build_go(folder / "go", go)
+        programs["go"] = ([go], [go, "alloc"])
+    if comparisons.needed(args.topic, "rust"):
         programs["rust"] = target.rust_pair(folder / "rust", work)
     tools = {"current": args.atl}
     if args.baseline:
@@ -101,7 +104,7 @@ def measure(programs, samples, target):
                 elif checksums != expected:
                     diff = checksums.items() ^ expected.items()
                     raise ValueError(f"{name} checksum or operation count mismatch: {diff}")
-    return rows
+    return rows, {key: list(value) for key, value in expected.items()}
 
 
 def main():
@@ -114,11 +117,13 @@ def main():
     target_option(parser)
     args = parser.parse_args()
     target = Target(args.darling)
+    comparisons = Comparisons(args, __file__, target)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
-        programs = build(args, Path(scratch), target)
-        rows = measure(programs, args.samples, target)
-    save(args.out, rows, args.samples, target)
+        programs = build(args, Path(scratch), target, comparisons)
+        rows, checksums = measure(programs, args.samples, target)
+    comparisons.finish(rows, checksums)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,10 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import time
+from functools import cache
 from pathlib import Path
 from statistics import median
 
@@ -40,6 +42,14 @@ def run(*command, cwd=None, env=ENV, timeout=None):
     return child.stdout.strip(), ms
 
 
+def check_program(binary, work, name):
+    # Windows may still have the last image mapped when the next build
+    # starts. Keep the timed output path stable and verify a private copy.
+    if os.name == "nt":
+        binary = shutil.copyfile(binary, work / (name + EXE))
+    return int(run(binary, cwd=binary.parent)[0])
+
+
 def phase_times(log, through=None):
     """Microseconds in report order, optionally ending at a shared phase."""
     phases = {}
@@ -56,18 +66,27 @@ def ordered(items, repetition):
     return items if repetition % 2 == 0 else reversed(items)
 
 
-def save(path, rows, samples, target=None):
+@cache
+def version(tool):
+    return run(tool, "version" if tool == "go" else "--version")[0]
+
+
+def save(path, rows, samples, metadata=None, comparisons=None):
     result = {
         "host": platform.platform(),
-        "go": run("go", "version")[0],
         "samples": samples,
         "medians": {key: round(median(series), 4) for key, series in rows.items()},
         "raw": rows,
     }
-    if any("rust" in key.split(".") for key in rows):
-        result["rust"] = run("rustc", "--version")[0]
-    if target is not None:
-        result.update(target.metadata())
+    languages = {key.split(".")[-2] for key in rows}
+    if languages.intersection({"go", "go2"}):
+        result["go"] = version("go")
+    if "rust" in languages:
+        result["rust"] = version("rustc")
+    if comparisons:
+        result["comparisons"] = comparisons
+    if metadata:
+        result.update(metadata)
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
     for key, value in result["medians"].items():
         print(key, value)

@@ -10,7 +10,8 @@ from pathlib import Path
 
 from allocations import compiler_totals
 from macros import compare_macros
-from measure import EXE, ROOT, absolute, ordered, phase_times, positive, run, save
+from comparisons import Comparisons
+from measure import EXE, ROOT, absolute, check_program, ordered, phase_times, positive, run
 from target import Target, target_option
 
 
@@ -68,19 +69,28 @@ def generate_rust(work, files, functions):
     return "\n".join([*units, "fn main() {", "    let mut x = SEED_u64;", *calls, '    println!("{x}");', "}"])
 
 
-def synthetic(args, work, rows):
-    # Fresh main on every pass invalidates the application package in both caches.
-    templates = {lang: generate(work, lang, args.files, args.functions) for lang in ("go", "atl")}
-    if not args.no_rust:
+def synthetic(args, work, rows, comparisons):
+    settings = {"files": args.files, "functions": args.functions}
+    topic = ROOT / "targeted/compiler"
+    templates = {}
+    if comparisons.needed("project", "go", [topic / "go/helpers_step.go"], **settings):
+        templates["go"] = generate(work, "go", args.files, args.functions)
+    templates["atl"] = generate(work, "atl", args.files, args.functions)
+    if comparisons.needed("project", "rust", [topic / "rust/step.rs"], cargo=True, **settings):
         templates["rust"] = generate_rust(work, args.files, args.functions)
-    seed = secrets.randbelow(1 << 29)
+
+    # Reuse the same input sequence to check cached outputs. A new source
+    # nonce keeps Go's persistent build cache from answering changed builds.
+    nonce = secrets.token_hex(8)
+    outputs = []
     for mode in ("release", "debug"):
         for i in range(args.samples + 1):
             expected = None
             for lang in ordered(list(templates), i):
                 folder = work / lang
                 main = folder / ("main.rs" if lang == "rust" else "main." + lang)
-                main.write_text(templates[lang].replace("SEED", str(seed + i)))
+                seed = 123456789 + i
+                main.write_text(templates[lang].replace("SEED", str(seed)) + f"\n// run {nonce}\n")
                 out = folder / ("program" + EXE)
                 if lang == "go":
                     flags = ["-gcflags=-N -l"] if mode == "debug" else []
@@ -95,15 +105,17 @@ def synthetic(args, work, rows):
                 _, fresh = run(*command, cwd=folder)
                 _, cached = run(*command, cwd=folder)
                 _, warm = run(*command, cwd=folder)
-                value = int(run(out, cwd=folder)[0])
+                value = check_program(out, work, f"check-{lang}-{mode}-{i}")
                 if expected is not None and value != expected:
-                    raise ValueError(f"output mismatch for seed {seed + i}")
+                    raise ValueError(f"output mismatch for seed {seed}")
                 expected = value
                 if i:
                     rows[key + ".changed_ms"].append(fresh)
                     rows[key + ".cached_ms"].append(cached)
                     rows[key + ".warm_ms"].append(warm)
                     rows[key + ".bytes"].append(out.stat().st_size)
+            outputs.append(expected)
+    comparisons.finish(rows, outputs)
 
 
 def self_compile(args, work, rows):
@@ -152,6 +164,7 @@ def main():
         parser.error("select --only self or --only macros with --darling")
     if args.baseline and not args.fixture:
         parser.error("--baseline needs --fixture")
+    comparisons = Comparisons(args, __file__, Target(args.darling))
     rows = defaultdict(list)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
@@ -163,8 +176,8 @@ def main():
             if args.only != "project":
                 self_compile(args, work, rows)
             if args.only != "self":
-                synthetic(args, work, rows)
-    save(args.out, rows, args.samples, Target(args.darling))
+                synthetic(args, work, rows, comparisons)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":

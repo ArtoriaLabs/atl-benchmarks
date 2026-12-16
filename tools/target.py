@@ -4,6 +4,7 @@
 """Build native comparisons and run all programs on the same target."""
 from pathlib import Path
 
+from comparisons import comparison_options
 from measure import ENV, EXE, run
 
 
@@ -68,10 +69,7 @@ class Target:
 
 
 def target_option(parser):
-    parser.add_argument(
-        "--no-rust", action="store_true",
-        help="omit the Rust comparison on hosts without a native Rust target",
-    )
+    comparison_options(parser)
     parser.add_argument(
         "--darling", action="store_true",
         help="run Mach-O binaries with Darling on Linux, using a macOS ATL toolchain",

@@ -26,7 +26,20 @@ control it. For a fixed workload, use `b.start()?` and
 report to assert a limit on total `ns`. With `-mem`, it also exposes `requests`
 and `bytes` under `#ifdef HEAP_STATS`. Use the normal runtime for timings.
 `-raw` writes tab-separated name, operations, checksum, elapsed ns and optional
-heap totals. Only binaries are cached.
+heap totals. ATL always runs, including a requested baseline.
+
+## Reusing comparisons
+
+The Python runners cache Go and Rust samples separately under
+`atl-benchmarks/.local-build/comparisons`. Reuse requires matching benchmark
+sources, shared helpers, runner, toolchain, host, target and workload options
+(including sample count). Changing the ATL build or output path keeps those
+entries usable. The JSON `comparisons` section records cache hits and original
+measurement times. A checksum mismatch fails the run.
+
+Use `--force` for fresh comparisons, especially before publishing results.
+Use `--atl-only` to skip both external tools, `--no-rust` to skip Rust, or
+`--cache-dir PATH` to choose a different cache directory.
 
 ## Release measurements
 

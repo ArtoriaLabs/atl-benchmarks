@@ -7,7 +7,8 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from measure import EXE, ROOT, absolute, ordered, positive, save
+from comparisons import Comparisons
+from measure import EXE, ROOT, absolute, ordered, positive
 from target import Target, target_option
 
 CASES = ("add_loop", "add_batch", "mix_loop", "mix_batch")
@@ -36,12 +37,14 @@ def raw_results(log, *, counted):
         yield name, int(n), int(checksum), int(elapsed) / int(n)
 
 
-def measure(args, work, target):
+def measure(args, work, target, comparisons):
     folder = ROOT / "targeted" / "harness"
-    go = work / ("go" + EXE)
-    target.build_go(folder / "go", go)
-    commands = {"go": [go, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]}
-    if not args.no_rust:
+    commands = {}
+    if comparisons.needed("harness", "go", n=args.n):
+        go = work / ("go" + EXE)
+        target.build_go(folder / "go", go)
+        commands["go"] = [go, "-test.bench=.", f"-test.benchtime={args.n}x", "-test.benchmem"]
+    if comparisons.needed("harness", "rust", n=args.n):
         commands["rust"], commands["rust_mem"] = target.rust_pair(folder / "rust", work, str(args.n))
     for name, tool in (("current", args.atl), ("baseline", args.baseline), ("mem", args.atl)):
         if not tool:
@@ -75,6 +78,7 @@ def measure(args, work, target):
                     rows[f"{case}.{language}.ns_per_op"].append(ns)
             if seen != set(CASES):
                 raise ValueError(f"missing cases for {language}: {log}")
+    comparisons.finish(rows, reference)
     return rows
 
 
@@ -88,10 +92,11 @@ def main():
     target_option(parser)
     args = parser.parse_args()
     target = Target(args.darling, go_test=True)
+    comparisons = Comparisons(args, __file__, target)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
-        rows = measure(args, Path(scratch), target)
-    save(args.out, rows, args.samples, target)
+        rows = measure(args, Path(scratch), target, comparisons)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":

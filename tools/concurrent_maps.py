@@ -8,7 +8,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from batches import compare
-from measure import EXE, ROOT, absolute, positive, save
+from comparisons import Comparisons, comparison_options
+from measure import EXE, ROOT, absolute, positive
 from target import Target
 
 
@@ -19,9 +20,10 @@ def main():
     parser.add_argument("--out", type=absolute, required=True)
     parser.add_argument("--n", type=positive, default=32)
     parser.add_argument("--samples", type=positive, default=9)
-    parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
+    comparison_options(parser)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    comparisons = Comparisons(args, __file__, helpers=("batches.py",))
     topic = ROOT / "targeted" / "concurrent"
     rows = defaultdict(list)
     keys = 4096
@@ -33,10 +35,15 @@ def main():
     names = {name.capitalize(): name for name in expected}
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
         work = Path(scratch)
-        go = work / ("store" + EXE)
-        Target(go_test=True).build_go(topic / "go", go)
-        compare(args, work, rows, topic / "atl" / "cache_bench.atl", {"go": go}, names, expected)
-    save(args.out, rows, args.samples)
+        programs = {}
+        if comparisons.needed("concurrent", "go", n=args.n):
+            go = work / ("store" + EXE)
+            Target(go_test=True).build_go(topic / "go", go)
+            programs["go"] = go
+        rust = comparisons.needed("concurrent", "rust", n=args.n)
+        compare(args, work, rows, topic / "atl" / "cache_bench.atl", programs, names, expected, rust=rust)
+    comparisons.finish(rows)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":

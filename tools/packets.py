@@ -12,7 +12,8 @@ from pathlib import Path
 
 from allocations import compiler_meter
 from batches import compare
-from measure import ENV, EXE, ROOT, absolute, ordered, phase_times, positive, run, save
+from comparisons import Comparisons, comparison_options, sources
+from measure import ENV, EXE, ROOT, absolute, check_program, ordered, phase_times, positive, run
 from packet_dispatch import dispatch, scaling
 from target import Target
 
@@ -120,9 +121,14 @@ func main() {{
 """
 
 
-def catalog(args, work, rows):
-    builds = [("atl", "atl", args.atl), ("go", "go", "go")]
-    if not args.no_rust:
+def catalog(args, work, rows, comparisons):
+    # The catalog sources are generated here. Only the Rust build reuses
+    # external files from the codec benchmark.
+    builds = [("atl", "atl", args.atl)]
+    if comparisons.needed("catalog", "go", [], records=args.records):
+        builds.append(("go", "go", "go"))
+    manifests = [TOPIC / "rust/Cargo.toml", TOPIC / "rust/Cargo.lock"]
+    if comparisons.needed("catalog", "rust", manifests, cargo=True, records=args.records):
         builds.append(("rust", "rust", "cargo"))
     if args.baseline:
         builds.append(("before", "atl", args.baseline))
@@ -149,7 +155,7 @@ def catalog(args, work, rows):
                     cmd.extend(["-o", binary, "."])
                 log, changed = run(*cmd, cwd=folder)
                 _, cached = run(*cmd, cwd=folder)
-                if int(run(binary)[0]) != seed:
+                if check_program(binary, work, f"check-{label}-{variant}-{iteration}") != seed:
                     raise ValueError(f"wrong output for {label} {variant}")
                 if iteration:
                     key = f"{variant}.{label}"
@@ -163,6 +169,7 @@ def catalog(args, work, rows):
         calls, size = map(int, count.split())
         rows[variant + ".atl.requests"].append(calls)
         rows[variant + ".atl.requested_bytes"].append(size)
+    comparisons.finish(rows)
 
 
 def go_bench(work, v2):
@@ -193,15 +200,20 @@ def rust_bench(folder, work, rounds):
     return commands
 
 
-def codecs(args, work, rows):
-    programs = {"go": go_bench(work, False), "go2": go_bench(work, True)}
+def codecs(args, work, rows, comparisons):
+    programs = {}
+    if comparisons.needed("codecs", "go", [TOPIC / "go/packet_test.go"], n=args.n):
+        programs = {"go": go_bench(work, False), "go2": go_bench(work, True)}
+    rust = comparisons.needed("codecs", "rust", sources("packets", "rust"), cargo=True, n=args.n)
     names = {"Decode": "json_decode", "Encode": "json_encode"}
     expected = {
         "json_decode": 123457381, "json_encode": 124,
         "protobuf_decode": 123457381, "protobuf_encode": 44,
         "binary_decode": 123457381, "binary_encode": 103,
     }
-    compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected, rust=rust_bench)
+    compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected,
+            rust=rust, rust_builder=rust_bench)
+    comparisons.finish(rows)
 
 
 def asset(args, work, rows):
@@ -220,22 +232,25 @@ def main():
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
     parser.add_argument("--only", choices=["catalog", "codecs", "dispatch", "scaling", "asset"])
-    parser.add_argument("--no-rust", action="store_true", help="skip the Rust comparison")
+    comparison_options(parser)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    comparisons = Comparisons(args, __file__, helpers=("batches.py",))
     rows = defaultdict(list)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
         if args.only in (None, "catalog"):
-            catalog(args, Path(scratch), rows)
+            catalog(args, Path(scratch), rows, comparisons)
         if args.only in (None, "dispatch"):
             dispatch(args, Path(scratch), rows)
         if args.only in (None, "scaling"):
             scaling(args, Path(scratch), rows)
         if args.only in (None, "codecs"):
-            codecs(args, Path(scratch), rows)
+            measurements = defaultdict(list)
+            codecs(args, Path(scratch), measurements, comparisons)
+            rows.update(measurements)
         if args.only in (None, "asset"):
             asset(args, Path(scratch), rows)
-    save(args.out, rows, args.samples)
+    comparisons.save(rows)
 
 
 if __name__ == "__main__":
