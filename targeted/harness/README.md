@@ -2,14 +2,14 @@
 
 Median ns/update over 16,777,216 steps.
 Both hosts show **ATL / Go / Rust**.
-Arrows compare published ATL v0.0.6 timings with v0.0.7.
+Arrows compare published ATL v0.0.7 timings with v0.0.8.
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Add, loop | 0.823 → 0.750 / 1.702 / 0.242 | 2.352 → 2.277 / 2.252 / 2.139 |
-| Add, counted | 0.277 → 0.275 / 0.343 / <0.001 | 0.988 → 0.974 / 1.141 / <0.001 |
-| Mix, loop | 1.441 → 1.400 / 1.318 / 1.433 | 3.744 → 3.596 / 3.273 / 3.309 |
-| Mix, counted | 1.416 → 1.401 / 1.214 / 1.386 | 2.130 → 2.077 / 2.055 / 2.041 |
+| Add, loop | 0.750 → 0.761 / 1.717 / 0.250 | 2.277 → 2.547 / 2.251 / 2.149 |
+| Add, counted | 0.275 → 0.275 / 0.331 / <0.001 | 0.974 → 1.249 / 1.123 / <0.001 |
+| Mix, loop | 1.400 → 1.415 / 1.331 / 1.478 | 3.596 → 3.938 / 3.422 / 3.372 |
+| Mix, counted | 1.401 → 1.392 / 1.210 / 1.395 | 2.077 → 2.176 / 2.093 / 2.043 |
 
 ATL uses `b.loop()`, Go uses `b.Loop()` and Rust passes the updated
 value through `black_box` each time. Counted loops expose only the final

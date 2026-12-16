@@ -2,17 +2,17 @@
 
 Median ns/op.
 Both hosts show **ATL / Go / Rust**.
-Arrows compare published ATL v0.0.6 timings with v0.0.7.
+Arrows compare published ATL v0.0.7 timings with v0.0.8.
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Checked arithmetic, no failures | 2.82 → 2.34 / 1.57 / 0.44 | 5.29 → 4.11 / 2.23 / 0.86 |
-| Overflow about 1 in 256 | 2.70 → 2.34 / 1.59 / 0.76 | 4.93 → 3.77 / 2.04 / 1.40 |
-| Overflow about 1 in 2 | 2.70 → 2.35 / 4.16 / 0.71 | 4.18 → 3.89 / 6.91 / 1.38 |
-| Typed propagation | 3.46 → 2.80 / 1.93 / 1.33 | 16.60 → 16.33 / 5.32 / 2.51 |
-| Out of bounds 1 in 128 | 2.07 → 1.88 / 1.71 / 1.05 | 3.98 → 3.38 / 1.91 / 2.09 |
-| Scope cleanup | 2.08 → 1.94 / 2.88 / 0.71 | 8.22 → 8.43 / 21.56 / 1.38 |
-| Format user key | 85.52 → 71.48 / 41.49 / 121.78 | 190.64 → 176.57 / 159.46 / 300.37 |
+| Checked arithmetic, no failures | 2.34 → 2.54 / 1.57 / 0.45 | 4.11 → 3.97 / 2.12 / 0.82 |
+| Overflow about 1 in 256 | 2.34 → 2.54 / 1.63 / 0.80 | 3.77 → 3.82 / 2.05 / 1.38 |
+| Overflow about 1 in 2 | 2.35 → 2.56 / 4.25 / 0.72 | 3.89 → 4.12 / 6.57 / 1.38 |
+| Typed propagation | 2.80 → 3.33 / 1.97 / 1.41 | 16.33 → 15.84 / 5.15 / 2.53 |
+| Out of bounds 1 in 128 | 1.88 → 1.91 / 1.76 / 1.13 | 3.38 → 3.23 / 2.09 / 2.00 |
+| Scope cleanup | 1.94 → 1.78 / 3.08 / 0.73 | 8.43 → 8.42 / 20.50 / 1.31 |
+| Format user key | 71.48 → 76.16 / 45.77 / 121.50 | 176.57 → 182.32 / 156.90 / 279.89 |
 
 All languages run the same seeded input sequence and check the totals.
 The scalar cases run 2,097,152 times. Checked arithmetic doubles a masked

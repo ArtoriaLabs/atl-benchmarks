@@ -30,13 +30,13 @@ heap totals. Only binaries are cached.
 
 ## Release measurements
 
-ATL v0.0.7, AMD64. Targeted tables use seven Windows samples and five
+ATL v0.0.8, AMD64. Targeted tables use seven Windows samples and five
 Linux samples unless specified. Lists and fixed dispatch use 15 on both.
 Mutable maps use 15 on Windows and fallible operations use 15 on Linux.
 Packet sample counts vary by workload. Earlier numbers are the previous
-published medians. Host load varies between runs.
+published v0.0.7 medians. Host load varies between runs.
 
-Both hosts use Rust 1.92.0-nightly (`595b9a498`) with the default allocator.
+Windows and Linux use Rust 1.92.0-nightly (`595b9a498`) with the default allocator.
 Instrumented builds count allocations. The packet workload pins Serde
 and serde_json. Use `--no-rust` on hosts without Rust.
 
@@ -66,12 +66,12 @@ rows give ns/record over five batches of 200,000 variable-length records.
 
 | Workload | Windows | Linux |
 | --- | ---: | ---: |
-| Heap | 33.17 | 65.92 |
-| Arena (`-D ARENA`) | 4.61 | 25.21 |
-| Integer mix | 2.77 | 3.40 |
-| Float integration | 3.70 | 6.57 |
-| SHA-256 stream | 2,272.66 | 88,037.32 |
-| BLAKE3 stream | 3,937.75 | 6,302.61 |
+| Heap | 33.17 → 32.42 | 65.92 → 74.96 |
+| Arena (`-D ARENA`) | 4.61 → 4.62 | 25.21 → 25.33 |
+| Integer mix | 2.77 → 2.77 | 3.40 → 3.43 |
+| Float integration | 3.70 → 3.66 | 6.57 → 6.59 |
+| SHA-256 stream | 2,272.66 → 1,871.07 | 88,037.32 → 88,871.11 |
+| BLAKE3 stream | 3,937.75 → 3,600.99 | 6,302.61 → 6,117.14 |
 
 ### Hashing
 
@@ -81,18 +81,18 @@ digest. Windows uses BCrypt for SHA-256. Linux uses ATL's scalar implementation.
 
 | Bytes | SHA-256 Windows | SHA-256 Linux | BLAKE3 Windows | BLAKE3 Linux |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 191 / 292 | 1,752 / 1,967 | 75 / 178 | 140 / 368 |
-| 32 | 191 / 298 | 1,689 / 1,841 | 74 / 178 | 146 / 367 |
-| 64 | 234 / 329 | 3,331 / 3,346 | 74 / 177 | 135 / 365 |
-| 256 | 333 / 434 | 7,904 / 7,921 | 280 / 381 | 474 / 752 |
-| 1,024 | 766 / 844 | 26,513 / 32,644 | 1,116 / 1,265 | 1,790 / 2,274 |
-| 2,783 | 1,861 / 1,758 | 67,835 / 70,759 | 3,396 / 3,287 | 5,229 / 6,033 |
-| 4,096 | 2,502 / 2,445 | 116,035 / 103,654 | 4,716 / 4,761 | 7,745 / 8,494 |
-| 8,192 | 4,544 / 4,623 | 211,276 / 213,681 | 9,385 / 9,397 | 15,605 / 16,477 |
-| 16,384 | 8,882 / 9,066 | 416,553 / 455,508 | 19,103 / 18,734 | 31,069 / 32,170 |
-| 65,536 | 38,107 / 35,334 | 1,626,574 / 1,645,705 | 77,545 / 74,949 | 125,323 / 128,142 |
-| 1,048,576 | 596,168 / 581,952 | 26,292,791 / 25,789,762 | 1,267,400 / 1,210,025 | 1,996,932 / 2,102,241 |
-| 16,777,216 | 9,231,383 / 9,442,633 | 442,220,988 / 413,356,280 | 20,169,300 / 19,305,700 | 31,879,540 / 32,593,579 |
+| 0 | 185 / 288 | 1,697 / 2,379 | 74 / 173 | 142 / 394 |
+| 32 | 193 / 293 | 1,816 / 1,899 | 74 / 172 | 147 / 345 |
+| 64 | 227 / 329 | 3,196 / 3,427 | 74 / 173 | 140 / 332 |
+| 256 | 334 / 432 | 7,877 / 8,526 | 278 / 376 | 474 / 690 |
+| 1,024 | 734 / 831 | 24,811 / 27,828 | 1,087 / 1,192 | 1,800 / 2,033 |
+| 2,783 | 1,646 / 1,735 | 66,337 / 72,064 | 3,195 / 3,259 | 5,185 / 5,626 |
+| 4,096 | 2,409 / 2,438 | 97,887 / 110,733 | 4,720 / 4,672 | 7,678 / 7,999 |
+| 8,192 | 4,607 / 4,601 | 195,415 / 225,175 | 9,509 / 9,343 | 15,547 / 15,421 |
+| 16,384 | 9,201 / 8,878 | 413,362 / 400,590 | 19,144 / 18,617 | 31,514 / 35,143 |
+| 65,536 | 34,871 / 34,718 | 1,605,514 / 1,965,354 | 76,480 / 74,525 | 124,587 / 127,574 |
+| 1,048,576 | 552,138 / 550,327 | 26,481,264 / 29,036,709 | 1,215,450 / 1,188,511 | 2,065,413 / 2,150,065 |
+| 16,777,216 | 8,934,117 / 8,903,717 | 413,913,566 / 442,461,614 | 19,234,300 / 19,054,733 | 32,995,464 / 35,428,262 |
 
 ### Source cache
 
@@ -102,5 +102,5 @@ cache. Verify the executable after each build. Medians of five runs in ms.
 
 | Host | Empty cache | First hit | Second hit |
 | --- | ---: | ---: | ---: |
-| Windows | 420.3 | 118.3 | 116.9 |
-| Linux | 563.9 | 104.1 | 105.1 |
+| Windows | 420.3 → 365.9 | 118.3 → 112.5 | 116.9 → 109.3 |
+| Linux | 563.9 → 487.7 | 104.1 → 94.8 | 105.1 → 91.0 |

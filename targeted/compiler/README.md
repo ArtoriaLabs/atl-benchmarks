@@ -1,7 +1,7 @@
 # Compiler performance
 
 Medians of seven runs on Windows and five on the Linux VM.
-Arrows compare published ATL v0.0.6 results with v0.0.7.
+Arrows compare published ATL v0.0.7 results with v0.0.8.
 
 ## Compiler building itself
 
@@ -10,17 +10,17 @@ Phase and allocation rows use release mode. The allocation pass runs separately.
 
 | Self-build | Windows | Linux |
 | --- | ---: | ---: |
-| Release wall, ms | 158.67 → 160.64 | 382.13 → 468.08 |
-| Debug wall, ms | 144.98 → 154.00 | 415.06 → 454.26 |
-| Load + parse, ms | 53.47 → 51.73 | 102.87 → 128.26 |
-| Resolve, ms | 4.53 → 4.59 | 17.17 → 20.30 |
-| Analyze + x64, ms | 63.61 → 66.76 | 201.45 → 249.23 |
-| Optimize, ms | 4.93 → 4.95 | 13.69 → 15.91 |
-| Encode, ms | 7.13 → 7.49 | 28.45 → 33.28 |
-| Serialize object, ms | 0.48 → 0.46 | 3.15 → 4.37 |
-| Heap requests | 4,109 → 4,308 | 4,054 → 4,253 |
-| Requested MiB | 116.87 → 118.80 | 116.83 → 118.07 |
-| Release object, bytes | 1,235,041 → 1,346,188 | 1,423,760 → 1,554,384 |
+| Release wall, ms | 160.64 → 146.16 | 468.08 → 437.74 |
+| Debug wall, ms | 154.00 → 155.06 | 454.26 → 449.39 |
+| Load + parse, ms | 51.73 → 49.77 | 128.26 → 115.03 |
+| Resolve, ms | 4.59 → 4.28 | 20.30 → 18.36 |
+| Analyze + x64, ms | 66.76 → 60.23 | 249.23 → 226.97 |
+| Optimize, ms | 4.95 → 4.53 | 15.91 → 14.32 |
+| Encode, ms | 7.49 → 7.29 | 33.28 → 32.40 |
+| Serialize object, ms | 0.46 → 0.45 | 4.37 → 4.12 |
+| Heap requests | 4,308 → 4,383 | 4,253 → 4,328 |
+| Requested MiB | 118.80 → 119.27 | 118.07 → 118.50 |
+| Release object, bytes | 1,346,188 → 1,360,764 | 1,554,384 → 1,571,184 |
 
 Each compiler builds its own sources. Use `--fixture <pinned-src>` with
 `--baseline <older-atl>` for a comparison on identical input.
@@ -34,12 +34,12 @@ Go uses a warm standard library. Rust uses Cargo. Each tool keeps its own cache.
 
 | Build | Windows | Linux | Windows / Linux KiB |
 | --- | ---: | ---: | ---: |
-| ATL release | 68.1 → 59.6 / 52.5 → 47.1 / 13.2 → 11.4 | 126.9 → 127.8 / 4.6 → 5.0 / 4.8 → 4.4 | 191.5 / 196.3 |
-| Go release | 1,253.2 / 234.7 / 170.6 | 2,298.3 / 112.5 / 109.6 | 2,046.5 / 2,076.2 |
-| Rust release | 1,165.0 / 90.3 / 88.6 | 2,635.4 / 43.4 / 42.0 | 250.0 / 561.4 |
-| ATL debug | 68.4 → 59.0 / 51.5 → 45.7 / 14.1 → 13.0 | 140.7 → 127.2 / 5.7 → 5.1 / 5.7 → 5.3 | 542.3 / 432.9 |
-| Go debug | 1,054.7 / 232.4 / 169.2 | 1,492.2 / 106.0 / 112.6 | 2,364.0 / 2,382.1 |
-| Rust debug | 717.7 / 87.9 / 92.3 | 818.5 / 40.7 / 42.1 | 461.0 / 5,070.5 |
+| ATL release | 59.6 → 64.3 / 47.1 → 54.2 / 11.4 → 12.4 | 127.8 → 127.4 / 5.0 → 5.4 / 4.4 → 4.9 | 191.5 / 196.3 |
+| Go release | 1,248.3 / 232.2 / 169.9 | 2,331.2 / 124.9 / 117.5 | 2,047.0 / 2,076.2 |
+| Rust release | 1,205.6 / 93.7 / 102.0 | 2,664.9 / 45.9 / 47.5 | 250.0 / 561.4 |
+| ATL debug | 59.0 → 74.1 / 45.7 → 61.9 / 13.0 → 14.1 | 127.2 → 127.1 / 5.1 → 5.5 / 5.3 → 5.0 | 542.3 / 433.0 |
+| Go debug | 1,061.3 / 376.6 / 182.5 | 1,565.8 / 113.3 / 109.2 | 2,364.5 / 2,382.1 |
+| Rust debug | 802.4 / 108.6 / 100.4 | 811.2 / 41.9 / 42.5 | 461.0 / 5,070.5 |
 
 ## Macro cost
 
@@ -49,10 +49,10 @@ Heap totals cover the whole object build, including resizes.
 
 | Expansion | Windows ms | Linux ms | Windows requests | Windows MiB |
 | --- | ---: | ---: | ---: | ---: |
-| Plain | 15.81 → 14.66 | 45.55 → 42.29 | 2,352 | 43.99 |
-| File constant | 16.11 → 15.66 | 48.62 → 43.24 | 2,370 | 44.47 |
-| Entry constant | 15.67 → 15.58 | 50.03 → 44.00 | 2,370 | 44.47 |
-| Function-like | 17.21 → 15.46 | 45.38 → 46.30 | 2,372 | 44.21 |
+| Plain | 14.66 → 17.07 | 42.29 → 38.59 | 2,352 | 44.15 |
+| File constant | 15.66 → 16.95 | 43.24 → 40.79 | 2,370 | 44.62 |
+| Entry constant | 15.58 → 17.62 | 44.00 → 39.63 | 2,370 | 44.62 |
+| Function-like | 15.46 → 15.30 | 46.30 → 37.75 | 2,372 | 44.37 |
 
 ```sh
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/compiler.json
