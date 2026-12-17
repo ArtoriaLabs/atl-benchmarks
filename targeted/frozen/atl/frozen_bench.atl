@@ -6,299 +6,299 @@ from bench.targeted.frozen.atl.numbers import numbers
 from std.collections.map import Map
 
 const commands := {
-    "help": 1,
-    "--help": 2,
-    "-h": 3,
-    "targets": 4,
-    "bootstrap": 5,
-    "link": 6,
-    "build": 7,
-    "run": 8,
-    "test": 9,
-    "asm": 10,
-    "obj": 11,
-    "types": 12,
-    "check": 13,
-    "parse": 14,
-    "tokens": 15,
+	"help": 1,
+	"--help": 2,
+	"-h": 3,
+	"targets": 4,
+	"bootstrap": 5,
+	"link": 6,
+	"build": 7,
+	"run": 8,
+	"test": 9,
+	"asm": 10,
+	"obj": 11,
+	"types": 12,
+	"check": 13,
+	"parse": 14,
+	"tokens": 15,
 }
 
 @pure @no_heap
 func dispatch(name string) int32 {
-    switch name {
-        case "help":
-            return 1
-        case "--help":
-            return 2
-        case "-h":
-            return 3
-        case "targets":
-            return 4
-        case "bootstrap":
-            return 5
-        case "link":
-            return 6
-        case "build":
-            return 7
-        case "run":
-            return 8
-        case "test":
-            return 9
-        case "asm":
-            return 10
-        case "obj":
-            return 11
-        case "types":
-            return 12
-        case "check":
-            return 13
-        case "parse":
-            return 14
-        case "tokens":
-            return 15
-    }
-    return 0
+	switch name {
+		case "help":
+			return 1
+		case "--help":
+			return 2
+		case "-h":
+			return 3
+		case "targets":
+			return 4
+		case "bootstrap":
+			return 5
+		case "link":
+			return 6
+		case "build":
+			return 7
+		case "run":
+			return 8
+		case "test":
+			return 9
+		case "asm":
+			return 10
+		case "obj":
+			return 11
+		case "types":
+			return 12
+		case "check":
+			return 13
+		case "parse":
+			return 14
+		case "tokens":
+			return 15
+	}
+	return 0
 }
 
 @bench
 func commands_by_name(@borrow_mut b testing.B) Result {
-    var rounds int64 = 32768
-    keys := List<@owned string>.new(commands.len)?
-    defer keys.destroy()
-    dynamic := Map<string, int32>.new(commands.len)?
-    defer dynamic.destroy()
-    for key, value in commands {
-        keys.append_reserved(key.clone()?)?
-        dynamic[key]? = value
-    }
-    count := rounds.wrap_mul(keys.len)
-    var sum int64
-    b.start()?
-    for pass in int64(0)..rounds {
-        for key in keys {
-            sum = sum.wrap_add(int64(commands[key]?))
-        }
-    }
-    b.report("commands", count, sum, "static")?
+	var rounds int64 = 32768
+	keys := List<@owned string>.new(commands.len)?
+	defer keys.destroy()
+	dynamic := Map<string, int32>.new(commands.len)?
+	defer dynamic.destroy()
+	for key, value in commands {
+		keys.append_reserved(key.clone()?)?
+		dynamic[key]? = value
+	}
+	count := rounds.wrap_mul(keys.len)
+	var sum int64
+	b.start()?
+	for pass in int64(0)..rounds {
+		for key in keys {
+			sum = sum.wrap_add(int64(commands[key]?))
+		}
+	}
+	b.report("commands", count, sum, "static")?
 
-    sum = 0
-    b.start()?
-    for pass in int64(0)..rounds {
-        for key in keys {
-            sum = sum.wrap_add(int64(dynamic[key]?))
-        }
-    }
-    b.report("commands", count, sum, "mutable")?
+	sum = 0
+	b.start()?
+	for pass in int64(0)..rounds {
+		for key in keys {
+			sum = sum.wrap_add(int64(dynamic[key]?))
+		}
+	}
+	b.report("commands", count, sum, "mutable")?
 
-    sum = 0
-    b.start()?
-    for pass in int64(0)..rounds {
-        for key in keys {
-            sum = sum.wrap_add(int64(dispatch(key)))
-        }
-    }
-    b.report("commands", count, sum, "switch")?
+	sum = 0
+	b.start()?
+	for pass in int64(0)..rounds {
+		for key in keys {
+			sum = sum.wrap_add(int64(dispatch(key)))
+		}
+	}
+	b.report("commands", count, sum, "switch")?
 
-    sum = 0
-    b.start()?
-    for pass in int64(0)..rounds {
-        for key in keys {
-            if commands.contains(key) {
-                sum = sum.wrap_add(1)
-            }
-        }
-    }
-    b.report("commands", count, sum, "contains")?
+	sum = 0
+	b.start()?
+	for pass in int64(0)..rounds {
+		for key in keys {
+			if commands.contains(key) {
+				sum = sum.wrap_add(1)
+			}
+		}
+	}
+	b.report("commands", count, sum, "contains")?
 }
 
 @bench
 func distributions(@borrow_mut b testing.B) Result {
-    probe(b, "uniform", commands.keys(), false)?
-    probe(b, "weighted", commands.keys(), true)?
-    probe(b, "length", impossible.keys(), false)?
-    probe(b, "miss", unrelated.keys(), false)?
-    probe(b, "near", near.keys(), false)?
+	probe(b, "uniform", commands.keys(), false)?
+	probe(b, "weighted", commands.keys(), true)?
+	probe(b, "length", impossible.keys(), false)?
+	probe(b, "miss", unrelated.keys(), false)?
+	probe(b, "near", near.keys(), false)?
 }
 
 @bench
 func opcodes(@borrow_mut b testing.B) Result {
-    numbers(b, batch, passes)?
+	numbers(b, batch, passes)?
 }
 
 const (
-    passes int64 = 32
-    batch int64 = 8192
+	passes int64 = 32
+	batch int64 = 8192
 )
 
 const impossible := {
-    "": 1,
-    "x": 2,
-    "new-file": 3,
-    "start-build": 4,
+	"": 1,
+	"x": 2,
+	"new-file": 3,
+	"start-build": 4,
 }
 
 const unrelated := {
-    "co": 1,
-    "xyz": 2,
-    "page": 3,
-    "wrong": 4,
-    "random": 5,
-    "unknown": 6,
-    "something": 7,
+	"co": 1,
+	"xyz": 2,
+	"page": 3,
+	"wrong": 4,
+	"random": 5,
+	"unknown": 6,
+	"something": 7,
 }
 
 const near := {
-    "helq": 1,
-    "--helz": 2,
-    "-t": 3,
-    "targats": 4,
-    "bootstraq": 5,
-    "line": 6,
-    "builx": 7,
-    "rug": 8,
-    "tent": 9,
-    "asc": 10,
-    "obx": 11,
-    "typez": 12,
-    "checq": 13,
-    "parss": 14,
-    "tokenz": 15,
+	"helq": 1,
+	"--helz": 2,
+	"-t": 3,
+	"targats": 4,
+	"bootstraq": 5,
+	"line": 6,
+	"builx": 7,
+	"rug": 8,
+	"tent": 9,
+	"asc": 10,
+	"obx": 11,
+	"typez": 12,
+	"checq": 13,
+	"parss": 14,
+	"tokenz": 15,
 }
 
 const renders := {
-    "renderer.mesh": 1,
-    "renderer.text": 2,
-    "renderer.quad": 3,
-    "renderer.line": 4,
-    "renderer.node": 5,
-    "renderer.tree": 6,
-    "renderer.view": 7,
-    "renderer.bone": 8,
-    "renderer.skin": 9,
-    "renderer.data": 10,
-    "renderer.path": 11,
-    "renderer.glow": 12,
-    "renderer.blur": 13,
-    "renderer.mask": 14,
-    "renderer.edge": 15,
-    "renderer.tile": 16,
+	"renderer.mesh": 1,
+	"renderer.text": 2,
+	"renderer.quad": 3,
+	"renderer.line": 4,
+	"renderer.node": 5,
+	"renderer.tree": 6,
+	"renderer.view": 7,
+	"renderer.bone": 8,
+	"renderer.skin": 9,
+	"renderer.data": 10,
+	"renderer.path": 11,
+	"renderer.glow": 12,
+	"renderer.blur": 13,
+	"renderer.mask": 14,
+	"renderer.edge": 15,
+	"renderer.tile": 16,
 }
 
 @pure @no_heap
 func render_id(name string) int32 {
-    switch name {
-        case "renderer.mesh":
-            return 1
-        case "renderer.text":
-            return 2
-        case "renderer.quad":
-            return 3
-        case "renderer.line":
-            return 4
-        case "renderer.node":
-            return 5
-        case "renderer.tree":
-            return 6
-        case "renderer.view":
-            return 7
-        case "renderer.bone":
-            return 8
-        case "renderer.skin":
-            return 9
-        case "renderer.data":
-            return 10
-        case "renderer.path":
-            return 11
-        case "renderer.glow":
-            return 12
-        case "renderer.blur":
-            return 13
-        case "renderer.mask":
-            return 14
-        case "renderer.edge":
-            return 15
-        case "renderer.tile":
-            return 16
-    }
-    return 0
+	switch name {
+		case "renderer.mesh":
+			return 1
+		case "renderer.text":
+			return 2
+		case "renderer.quad":
+			return 3
+		case "renderer.line":
+			return 4
+		case "renderer.node":
+			return 5
+		case "renderer.tree":
+			return 6
+		case "renderer.view":
+			return 7
+		case "renderer.bone":
+			return 8
+		case "renderer.skin":
+			return 9
+		case "renderer.data":
+			return 10
+		case "renderer.path":
+			return 11
+		case "renderer.glow":
+			return 12
+		case "renderer.blur":
+			return 13
+		case "renderer.mask":
+			return 14
+		case "renderer.edge":
+			return 15
+		case "renderer.tile":
+			return 16
+	}
+	return 0
 }
 
 // Order is independent of map iteration. Both languages copy their input
 // and advance the same 64-bit generator before the clock starts.
 func stream(source string[], weighted bool) Result<List<@owned string>> {
-    keys := List<@owned string>.new(batch)?
-    @on_error defer keys.destroy()
-    var state uint64 = 125692
-    for i in int64(0)..batch {
-        state = state.wrap_mul(6364136223846793005).wrap_add(1)
-        r := int64(state >> 32)
-        var at int64 = r.try_mod(source.len)?
-        if weighted {
-            n := r % 100
-            if n < 40 {
-                at = 6
-            } else if n < 65 {
-                at = 7
-            } else if n < 80 {
-                at = 8
-            } else if n < 90 {
-                at = 12
-            } else {
-                at = (r / 100).try_mod(source.len)?
-            }
-        }
-        keys.append_reserved((source[at]?).clone()?)?
-    }
-    return keys
+	keys := List<@owned string>.new(batch)?
+	@on_error defer keys.destroy()
+	var state uint64 = 125692
+	for i in int64(0)..batch {
+		state = state.wrap_mul(6364136223846793005).wrap_add(1)
+		r := int64(state >> 32)
+		var at int64 = r.try_mod(source.len)?
+		if weighted {
+			n := r % 100
+			if n < 40 {
+				at = 6
+			} else if n < 65 {
+				at = 7
+			} else if n < 80 {
+				at = 8
+			} else if n < 90 {
+				at = 12
+			} else {
+				at = (r / 100).try_mod(source.len)?
+			}
+		}
+		keys.append_reserved((source[at]?).clone()?)?
+	}
+	return keys
 }
 
 func probe(@borrow_mut b testing.B, label string, source string[], weighted bool) Result {
-    keys := stream(source, weighted)?
-    defer keys.destroy()
-    count := keys.len.wrap_mul(passes)
-    var sum int64
-    b.start()?
-    for pass in int64(0)..passes {
-        for key in keys {
-            sum = sum.wrap_add(int64(dispatch(key)))
-        }
-    }
-    b.report(label, count, sum, "switch")?
+	keys := stream(source, weighted)?
+	defer keys.destroy()
+	count := keys.len.wrap_mul(passes)
+	var sum int64
+	b.start()?
+	for pass in int64(0)..passes {
+		for key in keys {
+			sum = sum.wrap_add(int64(dispatch(key)))
+		}
+	}
+	b.report(label, count, sum, "switch")?
 
-    sum = 0
-    b.start()?
-    for pass in int64(0)..passes {
-        for key in keys {
-            if commands.contains(key) {
-                sum = sum.wrap_add(1)
-            }
-        }
-    }
-    b.report(label, count, sum, "contains")?
+	sum = 0
+	b.start()?
+	for pass in int64(0)..passes {
+		for key in keys {
+			if commands.contains(key) {
+				sum = sum.wrap_add(1)
+			}
+		}
+	}
+	b.report(label, count, sum, "contains")?
 }
 
 @bench
 func shared_prefix(@borrow_mut b testing.B) Result {
-    keys := stream(renders.keys(), false)?
-    defer keys.destroy()
-    count := keys.len.wrap_mul(passes)
-    var sum int64
-    b.start()?
-    for pass in int64(0)..passes {
-        for key in keys {
-            sum = sum.wrap_add(int64(render_id(key)))
-        }
-    }
-    b.report("prefix", count, sum, "switch")?
+	keys := stream(renders.keys(), false)?
+	defer keys.destroy()
+	count := keys.len.wrap_mul(passes)
+	var sum int64
+	b.start()?
+	for pass in int64(0)..passes {
+		for key in keys {
+			sum = sum.wrap_add(int64(render_id(key)))
+		}
+	}
+	b.report("prefix", count, sum, "switch")?
 
-    sum = 0
-    b.start()?
-    for pass in int64(0)..passes {
-        for key in keys {
-            if renders.contains(key) {
-                sum = sum.wrap_add(1)
-            }
-        }
-    }
-    b.report("prefix", count, sum, "contains")?
+	sum = 0
+	b.start()?
+	for pass in int64(0)..passes {
+		for key in keys {
+			if renders.contains(key) {
+				sum = sum.wrap_add(1)
+			}
+		}
+	}
+	b.report("prefix", count, sum, "contains")?
 }

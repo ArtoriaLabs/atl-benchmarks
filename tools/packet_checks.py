@@ -16,47 +16,47 @@ import dispatch.protocol
 const messages = attributes.records<protocol.packet, pb.protobuf_field>(protocol)
 
 func main() int32 {
-    switch check_all() {
-        case .Success(count):
-            println(count)
-            return 0
-        case .Err(error):
-            eprintln(error)
-            error.destroy()
-            return 1
-    }
+	switch check_all() {
+		case .Success(count):
+			println(count)
+			return 0
+		case .Err(error):
+			eprintln(error)
+			error.destroy()
+			return 1
+	}
 }
 
 func check_all() Result<int64, Error> {
-    data := Path("wire.bin").read_text()?
-    defer data.destroy()
-    var pos int64
-    for i, entry in messages {
-        assert(int64(entry.attribute.id) == i.wrap_add(1000))?
-        for pass in 0..2 {
-            size := int64(data[pos]?)
-            start := pos.wrap_add(1)
-            pos = start.wrap_add(size)
-            bytes := data.slice(start, pos)?
-            record := pb.decode_dynamic(entry.record, bytes)?
-            defer record.destroy()
-            view := attributes.project<pb.protobuf_field>(record.view())?
-            var found bool
-            for field in view.fields() {
-                if field.attribute.number > 3 {
-                    counter := field.value().as_uint64()?
-                    assert(!found && counter == (pass == 0 ? uint64(field.attribute.number) : uint64(0)))?
-                    found = true
-                }
-            }
-            assert(found)?
-            encoded := pb.encode_dynamic(record)?
-            defer encoded.destroy()
-            assert(encoded == (pass == 0 ? bytes : ""))?
-        }
-    }
-    assert(pos == data.len)?
-    return messages.len
+	data := Path("wire.bin").read_text()?
+	defer data.destroy()
+	var pos int64
+	for i, entry in messages {
+		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
+		for pass in 0..2 {
+			size := int64(data[pos]?)
+			start := pos.wrap_add(1)
+			pos = start.wrap_add(size)
+			bytes := data.slice(start, pos)?
+			record := pb.decode_dynamic(entry.record, bytes)?
+			defer record.destroy()
+			view := attributes.project<pb.protobuf_field>(record.view())?
+			var found bool
+			for field in view.fields() {
+				if field.attribute.number > 3 {
+					counter := field.value().as_uint64()?
+					assert(!found && counter == (pass == 0 ? uint64(field.attribute.number) : uint64(0)))?
+					found = true
+				}
+			}
+			assert(found)?
+			encoded := pb.encode_dynamic(record)?
+			defer encoded.destroy()
+			assert(encoded == (pass == 0 ? bytes : ""))?
+		}
+	}
+	assert(pos == data.len)?
+	return messages.len
 }
 '''
 

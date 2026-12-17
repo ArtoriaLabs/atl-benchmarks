@@ -16,12 +16,12 @@ import std.encoding.protobuf as pb
 
 @attributes.attribute(usage: attributes.AttributeUsage.structure)
 struct packet {
-    @attributes.unique var id uint32
+	@attributes.unique var id uint32
 }
 
 @attributes.attribute(usage: attributes.AttributeUsage.structure)
 struct editor {
-    var label string
+	var label string
 }
 
 """
@@ -31,63 +31,63 @@ import dispatch.protocol
 const sample = "\x08\x07\x12\x05title\x1a\x03\x01\x02\x03"
 
 func main() int32 {
-    result := dispatch(sample)
-    if result is Result.Err {
-        println(result.error)
-        result.ignore_error()
-        return 1
-    }
-    println(result.value)
-    return 0
+	result := dispatch(sample)
+	if result is Result.Err {
+		println(result.error)
+		result.ignore_error()
+		return 1
+	}
+	println(result.value)
+	return 0
 }
 
 '''
 CATALOG = """const messages = attributes.records<protocol.packet, pb.protobuf_field>(protocol)
 
 func dispatch(data string) Result<int64> {
-    var total int64
-    for i, entry in messages {
-        assert(int64(entry.attribute.id) == i.wrap_add(1000))?
-        value := pb.decode_dynamic(entry.record, data)?
-        defer value.destroy()
-        wire := pb.encode_dynamic(value)?
-        defer wire.destroy()
-        assert(wire == data)?
-        total = total.wrap_add(wire.len)
-    }
-    return total
+	var total int64
+	for i, entry in messages {
+		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
+		value := pb.decode_dynamic(entry.record, data)?
+		defer value.destroy()
+		wire := pb.encode_dynamic(value)?
+		defer wire.destroy()
+		assert(wire == data)?
+		total = total.wrap_add(wire.len)
+	}
+	return total
 }
 """
 
 
 REPEATED = """func set_number(@borrow_mut view attributes.MutableRecordView<pb.protobuf_field>, number uint64) Result {
-    for field in view.fields() {
-        if field.attribute.number == 1 {
-            field.set_uint64(number)?
-        }
-    }
+	for field in view.fields() {
+		if field.attribute.number == 1 {
+			field.set_uint64(number)?
+		}
+	}
 }
 
 func number(view attributes.RecordView<pb.protobuf_field>) Result<uint64> {
-    for field in view.fields() {
-        if field.attribute.number == 1 {
-            return field.value().as_uint64()
-        }
-    }
-    return 0
+	for field in view.fields() {
+		if field.attribute.number == 1 {
+			return field.value().as_uint64()
+		}
+	}
+	return 0
 }
 
 func write_twice<T>(@borrow_mut value T) Result {
-    first := attributes.view_mut<pb.protobuf_field>(value)
-    set_number(first, 3)?
-    second := attributes.view_mut<pb.protobuf_field>(value)
-    set_number(second, 7)?
+	first := attributes.view_mut<pb.protobuf_field>(value)
+	set_number(first, 3)?
+	second := attributes.view_mut<pb.protobuf_field>(value)
+	set_number(second, 7)?
 }
 
 func read_twice<T>(@borrow value T) Result<uint64> {
-    a := number(attributes.view<pb.protobuf_field>(value))?
-    b := number(attributes.view<pb.protobuf_field>(value))?
-    return a.wrap_add(b)
+	a := number(attributes.view<pb.protobuf_field>(value))?
+	b := number(attributes.view<pb.protobuf_field>(value))?
+	return a.wrap_add(b)
 }
 
 """
@@ -105,14 +105,14 @@ def declarations(numbers):
 @editor(label: "Unrequested label for message {i}")
 @pb.protobuf_message
 struct Message{i} {{
-    @pb.protobuf_field(number: 1)
-    var number uint64
-    @pb.protobuf_field(number: 2)
-    @owned var title string
-    @pb.protobuf_field(number: 3)
-    var values List<uint32>
-    @pb.protobuf_field(number: {number})
-    var optional_counter uint64
+	@pb.protobuf_field(number: 1)
+	var number uint64
+	@pb.protobuf_field(number: 2)
+	@owned var title string
+	@pb.protobuf_field(number: 3)
+	var values List<uint32>
+	@pb.protobuf_field(number: {number})
+	var optional_counter uint64
 }}
 
 """
@@ -128,51 +128,51 @@ def typed_calls(count, operation="typed"):
 
 @inline
 func observed<T>(@borrow value T) Result<@owned string> {
-    calls = calls.wrap_add(1)
-    return pb.encode(value)
+	calls = calls.wrap_add(1)
+	return pb.encode(value)
 }
 
 """
-    yield "func dispatch(data string) Result<int64> {\n    var total int64\n"
+    yield "func dispatch(data string) Result<int64> {\n\tvar total int64\n"
     for start in batches:
-        yield f"    total = total.wrap_add(batch{start}(data)?)\n"
+        yield f"\ttotal = total.wrap_add(batch{start}(data)?)\n"
     if operation == "counted":
-        yield f"    assert(calls == {count})?\n"
-    yield "    return total\n}\n"
+        yield f"\tassert(calls == {count})?\n"
+    yield "\treturn total\n}\n"
     for start in batches:
-        yield f"\nfunc batch{start}(data string) Result<int64> {{\n    var total int64\n"
+        yield f"\nfunc batch{start}(data string) Result<int64> {{\n\tvar total int64\n"
         for i in range(start, min(count, start + 50)):
             target = f"protocol.Message{i}"
             initial = f"pb.decode<{target}>(data)" if operation in ("typed", "decode") else f"{target}.new()"
-            yield f"""    {{
-        value := {initial}?
-        defer value.destroy()
+            yield f"""	{{
+		value := {initial}?
+		defer value.destroy()
 """
             if operation == "decode_into":
-                yield "        pb.decode_into(value, data)?\n"
+                yield "\t\tpb.decode_into(value, data)?\n"
             if operation == "repeated":
-                yield """        write_twice(value)?
-        pair := read_twice(value)?
-        assert(pair == 14 && value.number == 7)?
-        total = total.wrap_add(int64.wrap(pair))
+                yield """		write_twice(value)?
+		pair := read_twice(value)?
+		assert(pair == 14 && value.number == 7)?
+		total = total.wrap_add(int64.wrap(pair))
 """
             elif operation in ("decode", "decode_into"):
-                yield """        assert(value.number == 7 && value.title == "title" && value.values.len == 3)?
-        total = total.wrap_add(int64.wrap(value.number))
+                yield """		assert(value.number == 7 && value.title == "title" && value.values.len == 3)?
+		total = total.wrap_add(int64.wrap(value.number))
 """
             else:
                 expected = "data"
                 if operation != "typed":
-                    yield "        value.number = 7\n"
+                    yield "\t\tvalue.number = 7\n"
                     expected = r'"\x08\x07"'
                 encode = "observed" if operation == "counted" else "pb.encode"
-                yield f"""        wire := {encode}(value)?
-        defer wire.destroy()
-        assert(wire == {expected})?
-        total = total.wrap_add(wire.len)
+                yield f"""		wire := {encode}(value)?
+		defer wire.destroy()
+		assert(wire == {expected})?
+		total = total.wrap_add(wire.len)
 """
-            yield "    }\n"
-        yield "    return total\n}\n"
+            yield "\t}\n"
+        yield "\treturn total\n}\n"
 
 
 def sizes(log):
@@ -221,8 +221,8 @@ def group_schemas(records, groups):
     yield HEADER + """import std.attributes as meta
 
 func main() int32 {
-    println(1)
-    return 0
+	println(1)
+	return 0
 }
 
 """
@@ -232,21 +232,21 @@ struct owner{i} {{}}
 
 @meta.attribute(usage: meta.AttributeUsage.field | meta.AttributeUsage.variant, owner: owner{i})
 struct slot{i} {{
-    @meta.unique var tag uint32
+	@meta.unique var tag uint32
 }}
 
 @meta.group_of(slot{i})
 struct group{i} {{}}
 
 oneof Choice{i} {{
-    @slot{i}(tag: 1) X(uint64)
-    @slot{i}(tag: 2) Y(uint64)
+	@slot{i}(tag: 1) X(uint64)
+	@slot{i}(tag: 2) Y(uint64)
 }}
 
 @owner{i}
 struct Group{i} {{
-    @group{i} var choice Choice{i}?
-    @slot{i}(tag: 3) var z uint64
+	@group{i} var choice Choice{i}?
+	@slot{i}(tag: 3) var z uint64
 }}
 
 """

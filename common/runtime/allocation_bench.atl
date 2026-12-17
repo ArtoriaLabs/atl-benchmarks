@@ -6,38 +6,38 @@ import std.testing
 // Build once normally and once with -D ARENA. Both runs initialize the same
 // fields, read zero-initialized storage and publish the same checksum.
 class Item {
-    var id, x, y, z int64
+	var id, x, y, z int64
 
-    func new(id int64) {
-        this.id = id
-    }
+	func new(id int64) {
+		this.id = id
+	}
 }
 
 @bench
 func allocation(@borrow_mut b testing.B) Result {
 #ifdef ARENA
-    pool := Arena.new(32)?
-    defer pool.destroy()
+	pool := Arena.new(32)?
+	defer pool.destroy()
 #endif
-    var checksum int64
-    b.start()?
-    for i in int64(0)..1000000 {
+	var checksum int64
+	b.start()?
+	for i in int64(0)..1000000 {
 #ifdef ARENA
-        pool.reset()
-        @allocator(pool)
+		pool.reset()
+		@allocator(pool)
 #endif
-        item := Item.new(i)?
-        checksum = checksum.wrap_add(item.id).wrap_add(item.y)
-        item.destroy()
-    }
-    b.report("allocation", 1000000, checksum)?
-    assert(checksum == 499999500000)?
+		item := Item.new(i)?
+		checksum = checksum.wrap_add(item.id).wrap_add(item.y)
+		item.destroy()
+	}
+	b.report("allocation", 1000000, checksum)?
+	assert(checksum == 499999500000)?
 #ifdef HEAP_STATS
-    sample := b.result()?
+	sample := b.result()?
 #ifdef ARENA
-    assert(sample.requests == 0)?
+	assert(sample.requests == 0)?
 #else
-    assert(sample.requests == 1000000)?
+	assert(sample.requests == 1000000)?
 #endif
 #endif
 }

@@ -9,163 +9,163 @@ from std.time import Duration, Instant, minute
 const keys int32 = 4096
 
 func cache_batch(capacity int64) Result<int64> {
-    cache := ExpiringMap<int32, int32>.new(Duration{ns: minute}, capacity: capacity)?
-    defer cache.destroy()
-    for key in 0..keys {
-        cache.set(key, key)?
-    }
-    var sum int64
-    for key in 0..keys {
-        sum = sum.wrap_add(int64(cache.get(key)?))
-    }
-    return sum
+	cache := ExpiringMap<int32, int32>.new(Duration{ns: minute}, capacity: capacity)?
+	defer cache.destroy()
+	for key in 0..keys {
+		cache.set(key, key)?
+	}
+	var sum int64
+	for key in 0..keys {
+		sum = sum.wrap_add(int64(cache.get(key)?))
+	}
+	return sum
 }
 
 @bench
 func growing(@borrow_mut b testing.B) Result {
-    for b.loop() {
-        b.checksum = b.checksum.wrap_add(cache_batch(0)?)
-    }
+	for b.loop() {
+		b.checksum = b.checksum.wrap_add(cache_batch(0)?)
+	}
 }
 
 @bench
 func reserved(@borrow_mut b testing.B) Result {
-    for b.loop() {
-        b.checksum = b.checksum.wrap_add(cache_batch(int64(keys))?)
-    }
+	for b.loop() {
+		b.checksum = b.checksum.wrap_add(cache_batch(int64(keys))?)
+	}
 }
 
 func populate(map SafeMap<int32, int32>) Result<int64> {
-    var won int64
-    for key in 0..keys {
-        if map.insert(key, key)? {
-            won = won.wrap_add(1)
-        }
-    }
-    return won
+	var won int64
+	for key in 0..keys {
+		if map.insert(key, key)? {
+			won = won.wrap_add(1)
+		}
+	}
+	return won
 }
 
 func contenders() Result<int64> {
-    map := SafeMap<int32, int32>.new(int64(keys))?
-    defer map.destroy()
-    first := Thread.start(populate, map)?
-    @on_error defer first.join_discard()
-    second := Thread.start(populate, map)?
-    @on_error defer second.join_discard()
-    won := populate(map)?
-    won = won.wrap_add(first.join()?)
-    won = won.wrap_add(second.join()?)
-    return won
+	map := SafeMap<int32, int32>.new(int64(keys))?
+	defer map.destroy()
+	first := Thread.start(populate, map)?
+	@on_error defer first.join_discard()
+	second := Thread.start(populate, map)?
+	@on_error defer second.join_discard()
+	won := populate(map)?
+	won = won.wrap_add(first.join()?)
+	won = won.wrap_add(second.join()?)
+	return won
 }
 
 func serial_batch() Result<int64> {
-    map := SafeMap<int32, int32>.new(int64(keys))?
-    defer map.destroy()
-    won := populate(map)?
-    won = won.wrap_add(populate(map)?)
-    return won.wrap_add(populate(map)?)
+	map := SafeMap<int32, int32>.new(int64(keys))?
+	defer map.destroy()
+	won := populate(map)?
+	won = won.wrap_add(populate(map)?)
+	return won.wrap_add(populate(map)?)
 }
 
 @bench
 func serial(@borrow_mut b testing.B) Result {
-    for b.loop() {
-        b.checksum = b.checksum.wrap_add(serial_batch()?)
-    }
+	for b.loop() {
+		b.checksum = b.checksum.wrap_add(serial_batch()?)
+	}
 }
 
 @bench
 func contended(@borrow_mut b testing.B) Result {
-    for b.loop() {
-        b.checksum = b.checksum.wrap_add(contenders()?)
-    }
+	for b.loop() {
+		b.checksum = b.checksum.wrap_add(contenders()?)
+	}
 }
 
 @bench
 func clock(@borrow_mut b testing.B) Result {
-    for b.loop() {
-        start := Instant.now()
-        for i in 0..8192 {
-            if start.elapsed().ns < 0 {
-                return_err CommonError.InvalidValue
-            }
-        }
-        b.checksum = b.checksum.wrap_add(8192)
-    }
+	for b.loop() {
+		start := Instant.now()
+		for i in 0..8192 {
+			if start.elapsed().ns < 0 {
+				return_err CommonError.InvalidValue
+			}
+		}
+		b.checksum = b.checksum.wrap_add(8192)
+	}
 }
 
 func read_all(map SafeMap<int32, int32>) Result<int64> {
-    var total int64
-    for key in 0..keys {
-        value := map.get(key)?
-        total = total.wrap_add(int64(value & (keys - 1)))
-    }
-    return total
+	var total int64
+	for key in 0..keys {
+		value := map.get(key)?
+		total = total.wrap_add(int64(value & (keys - 1)))
+	}
+	return total
 }
 
 // Each participant traverses the same populated table. A writer changes
 // only the generation bit, so the sum is independent of the interleaving.
 func access_batch(map SafeMap<int32, int32>, writing bool, generation int32) Result<int64> {
-    first := Thread.start(read_all, map)?
-    @on_error defer first.join_discard()
-    second := Thread.start(read_all, map)?
-    @on_error defer second.join_discard()
-    var sum int64
-    if writing {
-        for key in 0..keys {
-            map.set(key, key | generation)?
-        }
-    } else {
-        sum = read_all(map)?
-    }
-    return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+	first := Thread.start(read_all, map)?
+	@on_error defer first.join_discard()
+	second := Thread.start(read_all, map)?
+	@on_error defer second.join_discard()
+	var sum int64
+	if writing {
+		for key in 0..keys {
+			map.set(key, key | generation)?
+		}
+	} else {
+		sum = read_all(map)?
+	}
+	return sum.wrap_add(first.join()?).wrap_add(second.join()?)
 }
 
 func shared_access(@borrow_mut b testing.B, writing bool) Result {
-    map := SafeMap<int32, int32>.new(int64(keys))?
-    defer map.destroy()
-    _ = populate(map)?
-    var generation int32
-    for b.loop() {
-        generation = generation ^ keys
-        b.checksum = b.checksum.wrap_add(access_batch(map, writing, generation)?)
-    }
+	map := SafeMap<int32, int32>.new(int64(keys))?
+	defer map.destroy()
+	_ = populate(map)?
+	var generation int32
+	for b.loop() {
+		generation = generation ^ keys
+		b.checksum = b.checksum.wrap_add(access_batch(map, writing, generation)?)
+	}
 }
 
 @bench
 func readers(@borrow_mut b testing.B) Result {
-    shared_access(b, false)?
+	shared_access(b, false)?
 }
 
 @bench
 func mixed(@borrow_mut b testing.B) Result {
-    shared_access(b, true)?
+	shared_access(b, true)?
 }
 
 func sum_snapshot(map SafeMap<int32, int32>) Result<int64> {
-    snapshot := map.snapshot()?
-    defer snapshot.destroy()
-    var sum int64
-    for value in snapshot.values() {
-        sum = sum.wrap_add(int64(value))
-    }
-    return sum
+	snapshot := map.snapshot()?
+	defer snapshot.destroy()
+	var sum int64
+	for value in snapshot.values() {
+		sum = sum.wrap_add(int64(value))
+	}
+	return sum
 }
 
 func snapshot_batch(map SafeMap<int32, int32>) Result<int64> {
-    first := Thread.start(sum_snapshot, map)?
-    @on_error defer first.join_discard()
-    second := Thread.start(sum_snapshot, map)?
-    @on_error defer second.join_discard()
-    sum := sum_snapshot(map)?
-    return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+	first := Thread.start(sum_snapshot, map)?
+	@on_error defer first.join_discard()
+	second := Thread.start(sum_snapshot, map)?
+	@on_error defer second.join_discard()
+	sum := sum_snapshot(map)?
+	return sum.wrap_add(first.join()?).wrap_add(second.join()?)
 }
 
 @bench
 func snapshots(@borrow_mut b testing.B) Result {
-    map := SafeMap<int32, int32>.new(int64(keys))?
-    defer map.destroy()
-    _ = populate(map)?
-    for b.loop() {
-        b.checksum = b.checksum.wrap_add(snapshot_batch(map)?)
-    }
+	map := SafeMap<int32, int32>.new(int64(keys))?
+	defer map.destroy()
+	_ = populate(map)?
+	for b.loop() {
+		b.checksum = b.checksum.wrap_add(snapshot_batch(map)?)
+	}
 }

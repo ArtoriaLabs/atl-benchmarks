@@ -28,6 +28,7 @@ def generate(work, language, files, functions):
     text = source.read_text()
     step = text[text.index("func mix("):].strip()
     prefix = "" if atl else "package main\n\n"
+    indent = "\t" if atl else "    "
     body = ""
     for n in range(files):
         chunk = prefix
@@ -37,13 +38,13 @@ def generate(work, language, files, functions):
             body += prefix_main
         for i in range(n * functions, (n + 1) * functions):
             chunk += step.replace("mix(", f"mix{i}(").replace("12345", str(i * 997 + 1)) + "\n\n"
-            calls += f"    x = mix{i}(x)\n"
-        chunk += f"func group{n}(x uint64) uint64 {{\n{calls}    return x\n}}\n"
+            calls += f"{indent}x = mix{i}(x)\n"
+        chunk += f"func group{n}(x uint64) uint64 {{\n{calls}{indent}return x\n}}\n"
         (folder / f"unit{n}.{language}").write_text(chunk)
-    steps = "".join(f"    x = group{n}(x)\n" for n in range(files))
+    steps = "".join(f"{indent}x = group{n}(x)\n" for n in range(files))
     signature = "func main() int32" if atl else "func main()"
-    status = "    return 0\n" if atl else ""
-    return prefix + body + f"\n{signature} {{\n    x := uint64(SEED)\n" + steps + "    println(x)\n" + status + "}\n"
+    status = "\treturn 0\n" if atl else ""
+    return prefix + body + f"\n{signature} {{\n{indent}x := uint64(SEED)\n{steps}{indent}println(x)\n{status}}}\n"
 
 
 def generate_rust(work, files, functions):

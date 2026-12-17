@@ -45,10 +45,10 @@ def string_keys(pattern, n, atl):
     keys[0] = '"engine.scene.materials.renderer.1000"'
     if atl:
         return keys, f"""if !id {{
-            keys.append_reserved({keys[0]}.clone()?)?
-        }} else {{
-            keys.append_reserved({expr})?
-        }}"""
+			keys.append_reserved({keys[0]}.clone()?)?
+		}} else {{
+			keys.append_reserved({expr})?
+		}}"""
     return keys, f"""if id == 0 {{
 			keys[i] = strings.Clone({keys[0]})
 		}} else {{
@@ -70,26 +70,24 @@ def score(i):
 
 
 def table(keys, atl):
-    tab = "    " if atl else "\t"
     lines = ["const entries := {" if atl else "var entries = map[string]int32{"]
-    lines.extend(f"{tab}{key}: {score(i)}," for i, key in enumerate(keys))
+    lines.extend(f"\t{key}: {score(i)}," for i, key in enumerate(keys))
     lines.append("}")
     return "\n".join(lines) + "\n"
 
 
 def classifier(keys, typ, bodies, atl):
-    tab = "    " if atl else "\t"
     lines = ["@pure @no_heap"] if atl else []
     lines.append(f"func classify(key {typ}) int32 {{")
     if bodies:
-        lines.append(f"{tab}var result int32")
-    lines.append(f"{tab}switch key {{")
+        lines.append("\tvar result int32")
+    lines.append("\tswitch key {")
     action = "result =" if bodies else "return"
     for i, key in enumerate(keys):
-        lines.append(f"{tab * 2}case {key}:")
-        lines.append(f"{tab * 3}{action} {score(i)}")
-    lines.append(f"{tab}}}")
-    lines.append(tab + ("return result" if bodies else "return 0"))
+        lines.append(f"\t\tcase {key}:")
+        lines.append(f"\t\t\t{action} {score(i)}")
+    lines.append("\t}")
+    lines.append("\t" + ("return result" if bodies else "return 0"))
     lines.append("}")
     return "\n".join(lines) + "\n"
 

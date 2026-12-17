@@ -42,7 +42,7 @@ def declarations(folder, lang, count):
             lines.extend(("@json.json_serializable", f"struct {name} {{"))
             for field, typ in fields:
                 ownership = "@owned " if typ == "string" else ""
-                lines.append(f"    @json.json_field {ownership}var {field} {typ}")
+                lines.append(f"\t@json.json_field {ownership}var {field} {typ}")
         elif rust:
             types = {"int64": "i64", "int32": "i32", "string": "String"}
             lines.extend(("#[derive(Default, Deserialize)]", "#[serde(default)]", f"pub struct {name} {{"))
@@ -84,17 +84,17 @@ def entry(lang, all_types, seed):
 from packets.schema import {typ}
 
 func main() int32 {{
-    result := decode()
-    if result is Result.Err {{
-        return 1
-    }}
-    return 0
+	result := decode()
+	if result is Result.Err {{
+		return 1
+	}}
+	return 0
 }}
 
 func decode() Result {{
-    value := json.decode<{typ}>(`{payload}`)?
-    defer value.destroy()
-    println({path}.id)
+	value := json.decode<{typ}>(`{payload}`)?
+	defer value.destroy()
+	println({path}.id)
 }}
 """
     if lang == "rust":

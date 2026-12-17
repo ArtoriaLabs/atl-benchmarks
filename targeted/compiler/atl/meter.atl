@@ -7,10 +7,10 @@ from std.testing.sample import Sample
 // Use the same command path as the timed compiler. Only the allocation
 // pass links a runtime with heap counters.
 func main() int32 {
-    var sample Sample
-    sample.start()
-    status := compile()
-    sample.stop()
-    println(sample.requests, sample.bytes)
-    return status
+	var sample Sample
+	sample.start()
+	status := compile()
+	sample.stop()
+	println(sample.requests, sample.bytes)
+	return status
 }

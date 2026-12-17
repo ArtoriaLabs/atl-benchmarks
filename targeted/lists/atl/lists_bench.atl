@@ -6,100 +6,100 @@ from std.collections.lists.small import SmallList
 import std.testing
 
 func plain(count, seed, capacity int64) Result<int64> {
-    values := List<int64>.new(capacity)?
-    defer values.destroy()
-    for i in int64(0)..count {
-        values.append(i ^ seed)?
-    }
-    var sum int64
-    for value in values {
-        sum = sum.wrap_add(value)
-    }
-    return sum
+	values := List<int64>.new(capacity)?
+	defer values.destroy()
+	for i in int64(0)..count {
+		values.append(i ^ seed)?
+	}
+	var sum int64
+	for value in values {
+		sum = sum.wrap_add(value)
+	}
+	return sum
 }
 
 func small(count, seed int64) Result<int64> {
-    values := SmallList<int64, 8>.new()?
-    defer values.destroy()
-    for i in int64(0)..count {
-        values.append(i ^ seed)?
-    }
-    var sum int64
-    for value in values {
-        sum = sum.wrap_add(value)
-    }
-    return sum
+	values := SmallList<int64, 8>.new()?
+	defer values.destroy()
+	for i in int64(0)..count {
+		values.append(i ^ seed)?
+	}
+	var sum int64
+	for value in values {
+		sum = sum.wrap_add(value)
+	}
+	return sum
 }
 
 @no_heap
 func fixed(count, seed int64) Result<int64> {
-    var values FixedList<int64, 8>
-    for i in int64(0)..count {
-        values.append(i ^ seed)?
-    }
-    var sum int64
-    for value in values {
-        sum = sum.wrap_add(value)
-    }
-    return sum
+	var values FixedList<int64, 8>
+	for i in int64(0)..count {
+		values.append(i ^ seed)?
+	}
+	var sum int64
+	for value in values {
+		sum = sum.wrap_add(value)
+	}
+	return sum
 }
 
 func measure(@borrow_mut b testing.B, count, builds int64) Result {
-    label := f"n{count}"?
-    defer label.destroy()
-    operations := count.wrap_mul(builds)
-    var sum int64
-    b.start()?
-    for round in int64(0)..builds {
-        sum = sum.wrap_add(plain(count, round, 0)?)
-    }
-    b.report(label, operations, sum, "grow")?
+	label := f"n{count}"?
+	defer label.destroy()
+	operations := count.wrap_mul(builds)
+	var sum int64
+	b.start()?
+	for round in int64(0)..builds {
+		sum = sum.wrap_add(plain(count, round, 0)?)
+	}
+	b.report(label, operations, sum, "grow")?
 
-    sum = 0
-    b.start()?
-    for round in int64(0)..builds {
-        sum = sum.wrap_add(plain(count, round, count)?)
-    }
-    b.report(label, operations, sum, "reserved")?
+	sum = 0
+	b.start()?
+	for round in int64(0)..builds {
+		sum = sum.wrap_add(plain(count, round, count)?)
+	}
+	b.report(label, operations, sum, "reserved")?
 
-    sum = 0
-    b.start()?
-    for round in int64(0)..builds {
-        sum = sum.wrap_add(small(count, round)?)
-    }
-    b.report(label, operations, sum, "small")?
+	sum = 0
+	b.start()?
+	for round in int64(0)..builds {
+		sum = sum.wrap_add(small(count, round)?)
+	}
+	b.report(label, operations, sum, "small")?
 
-    if count <= 8 {
-        sum = 0
-        b.start()?
-        for round in int64(0)..builds {
-            sum = sum.wrap_add(fixed(count, round)?)
-        }
-        b.report(label, operations, sum, "fixed")?
-    }
+	if count <= 8 {
+		sum = 0
+		b.start()?
+		for round in int64(0)..builds {
+			sum = sum.wrap_add(fixed(count, round)?)
+		}
+		b.report(label, operations, sum, "fixed")?
+	}
 
-    values := List<int64>.new(count)?
-    defer values.destroy()
-    sum = 0
-    b.start()?
-    for round in int64(0)..builds {
-        values.clear()
-        for i in int64(0)..count {
-            values.append_reserved(i ^ round)?
-        }
-        for value in values {
-            sum = sum.wrap_add(value)
-        }
-    }
-    b.report(label, operations, sum, "reuse")?
+	values := List<int64>.new(count)?
+	defer values.destroy()
+	sum = 0
+	b.start()?
+	for round in int64(0)..builds {
+		values.clear()
+		for i in int64(0)..count {
+			values.append_reserved(i ^ round)?
+		}
+		for value in values {
+			sum = sum.wrap_add(value)
+		}
+	}
+	b.report(label, operations, sum, "reuse")?
 }
 
 @bench
 func lists(@borrow_mut b testing.B) Result {
-    measure(b, 4, 65536)?
-    measure(b, 8, 65536)?
-    measure(b, 9, 65536)?
-    measure(b, 64, 8192)?
-    measure(b, 8192, 128)?
-    measure(b, 1048576, 3)?
+	measure(b, 4, 65536)?
+	measure(b, 8, 65536)?
+	measure(b, 9, 65536)?
+	measure(b, 64, 8192)?
+	measure(b, 8192, 128)?
+	measure(b, 1048576, 3)?
 }

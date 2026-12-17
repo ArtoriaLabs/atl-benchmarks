@@ -9,34 +9,34 @@ from bench.targeted.packets.atl.packet import Packet, payload
 
 @bench
 func asset_encode(@borrow_mut b testing.B) Result {
-    packet := json.decode<Packet>(payload)?
-    defer packet.destroy()
-    expected := binary.encode(packet)?
-    defer expected.destroy()
-    actual := asset.encode(packet)?
-    defer actual.destroy()
-    assert(actual == expected)?
-    for b.loop() {
-        wire := asset.encode(packet)?
-        b.checksum = b.checksum.wrap_add(wire.len)
-        wire.destroy()
-    }
+	packet := json.decode<Packet>(payload)?
+	defer packet.destroy()
+	expected := binary.encode(packet)?
+	defer expected.destroy()
+	actual := asset.encode(packet)?
+	defer actual.destroy()
+	assert(actual == expected)?
+	for b.loop() {
+		wire := asset.encode(packet)?
+		b.checksum = b.checksum.wrap_add(wire.len)
+		wire.destroy()
+	}
 }
 
 @bench
 func asset_decode(@borrow_mut b testing.B) Result {
-    sample := json.decode<Packet>(payload)?
-    defer sample.destroy()
-    wire := binary.encode(sample)?
-    defer wire.destroy()
-    decoded := asset.decode<Packet>(wire)?
-    defer decoded.destroy()
-    actual := binary.encode(decoded)?
-    defer actual.destroy()
-    assert(actual == wire)?
-    for b.loop() {
-        packet := asset.decode<Packet>(wire)?
-        b.checksum = b.checksum.wrap_add(packet.checksum())
-        packet.destroy()
-    }
+	sample := json.decode<Packet>(payload)?
+	defer sample.destroy()
+	wire := binary.encode(sample)?
+	defer wire.destroy()
+	decoded := asset.decode<Packet>(wire)?
+	defer decoded.destroy()
+	actual := binary.encode(decoded)?
+	defer actual.destroy()
+	assert(actual == wire)?
+	for b.loop() {
+		packet := asset.decode<Packet>(wire)?
+		b.checksum = b.checksum.wrap_add(packet.checksum())
+		packet.destroy()
+	}
 }

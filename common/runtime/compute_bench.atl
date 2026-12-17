@@ -7,39 +7,39 @@ const steps int32 = 12000000
 
 @no_heap
 func mix(seed uint64, count int32) uint64 {
-    value := seed
-    for i in 0..count {
-        value = (value ^ (value >> 27)).wrap_mul(2685821657736338717)
-        value = value.wrap_add(uint64(i))
-    }
-    return value
+	value := seed
+	for i in 0..count {
+		value = (value ^ (value >> 27)).wrap_mul(2685821657736338717)
+		value = value.wrap_add(uint64(i))
+	}
+	return value
 }
 
 @no_heap
 func integrate(initial, velocity float64, count int32) float64 {
-    position := initial
-    speed := velocity
-    for i in 0..count {
-        speed -= position * 0.0005
-        position += speed * 0.0005
-    }
-    return position
+	position := initial
+	speed := velocity
+	for i in 0..count {
+		speed -= position * 0.0005
+		position += speed * 0.0005
+	}
+	return position
 }
 
 @bench
 func integer_math(@borrow_mut b testing.B) Result {
-    var bits uint64 = 42
-    for b.loop() {
-        bits = mix(bits, steps)
-    }
-    b.report("integer", b.iterations().try_mul(int64(steps))?, int64.wrap(bits))?
+	var bits uint64 = 42
+	for b.loop() {
+		bits = mix(bits, steps)
+	}
+	b.report("integer", b.iterations().try_mul(int64(steps))?, int64.wrap(bits))?
 }
 
 @bench
 func float_math(@borrow_mut b testing.B) Result {
-    position := 1.0
-    for b.loop() {
-        position = integrate(position, 0.1, steps)
-    }
-    b.report("float", b.iterations().try_mul(int64(steps))?, int64.wrap(position.bits()))?
+	position := 1.0
+	for b.loop() {
+		position = integrate(position, 0.1, steps)
+	}
+	b.report("float", b.iterations().try_mul(int64(steps))?, int64.wrap(position.bits()))?
 }

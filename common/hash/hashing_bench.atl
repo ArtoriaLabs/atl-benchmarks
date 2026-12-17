@@ -7,62 +7,62 @@ from bench.common.support.inputs import pattern
 // Compare binary digests by default. Add -D HEX to include string formatting
 // and ownership. Use -count to rotate sizes and alternate algorithms.
 const sizes = int64[12]{
-    0, 32, 64, 256, 1024, 2783, 4096, 8192, 16384, 65536, 1048576, 16777216,
+	0, 32, 64, 256, 1024, 2783, 4096, 8192, 16384, 65536, 1048576, 16777216,
 }
 
 #ifndef HEX
 @no_heap
 #endif
 func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64> {
-    var checksum uint64
-    if blake {
-        for b.loop() {
+	var checksum uint64
+	if blake {
+		for b.loop() {
 #ifdef HEX
-            digest := hash.blake3(input)?
-            byte := digest.get(0) ?? 0
-            digest.destroy()
+			digest := hash.blake3(input)?
+			byte := digest.get(0) ?? 0
+			digest.destroy()
 #else
-            digest := hash.blake3_bytes(input)
-            byte := digest[0]?
+			digest := hash.blake3_bytes(input)
+			byte := digest[0]?
 #endif
-            checksum = checksum.wrap_add(uint64(byte))
-        }
-    } else {
-        for b.loop() {
+			checksum = checksum.wrap_add(uint64(byte))
+		}
+	} else {
+		for b.loop() {
 #ifdef HEX
-            digest := hash.sha256(input)?
-            byte := digest.get(0) ?? 0
-            digest.destroy()
+			digest := hash.sha256(input)?
+			byte := digest.get(0) ?? 0
+			digest.destroy()
 #else
-            digest := hash.sha256_bytes(input)?
-            byte := digest[0]?
+			digest := hash.sha256_bytes(input)?
+			byte := digest[0]?
 #endif
-            checksum = checksum.wrap_add(uint64(byte))
-        }
-    }
-    return checksum
+			checksum = checksum.wrap_add(uint64(byte))
+		}
+	}
+	return checksum
 }
 
 func measure(@borrow_mut b testing.B, input string, blake bool) Result {
 #ifdef HEX
-    label := blake ? "b3-hex" : "sha-hex"
+	label := blake ? "b3-hex" : "sha-hex"
 #else
-    label := blake ? "b3" : "sha"
+	label := blake ? "b3" : "sha"
 #endif
-    checksum := hash_input(b, input, blake)?
-    b.report(f"{label}.{input.len}"?, b.iterations(), int64.wrap(checksum))?
+	checksum := hash_input(b, input, blake)?
+	b.report(f"{label}.{input.len}"?, b.iterations(), int64.wrap(checksum))?
 }
 
 @bench
 func hashing(@borrow_mut b testing.B) Result {
-    data := pattern(16777216)?
-    defer data.destroy()
-    shift := b.sample_index() % sizes.len
-    for i in int64(0)..sizes.len {
-        n := sizes[i.wrap_add(shift) % sizes.len]?
-        input := data.prefix(n)
-        first := (i & 1) != 0
-        measure(b, input, first)?
-        measure(b, input, !first)?
-    }
+	data := pattern(16777216)?
+	defer data.destroy()
+	shift := b.sample_index() % sizes.len
+	for i in int64(0)..sizes.len {
+		n := sizes[i.wrap_add(shift) % sizes.len]?
+		input := data.prefix(n)
+		first := (i & 1) != 0
+		measure(b, input, first)?
+		measure(b, input, !first)?
+	}
 }
