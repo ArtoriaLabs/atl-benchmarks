@@ -14,17 +14,20 @@ from measure import ENV, ROOT, absolute, save, version
 
 TOOLS = ROOT / "tools"
 FLAGS = {
+    "csharp": ("DOTNET_ROOT", "DOTNET_TieredCompilation", "DOTNET_TieredPGO", "DOTNET_GCServer",
+               "DOTNET_ReadyToRun", "DOTNET_EnableHWIntrinsic", "DOTNET_PROCESSOR_COUNT"),
     "go": ("GOARCH", "GOOS", "GOAMD64", "GOEXPERIMENT", "CGO_ENABLED", "GODEBUG", "GOMAXPROCS"),
     "rust": ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET", "RUSTC", "RUSTC_WRAPPER"),
 }
 
 
-def comparison_options(parser):
+def comparison_options(parser, *, dotnet=False):
     parser.add_argument("--force", action="store_true", help="remeasure and replace cached comparisons")
-    parser.add_argument("--atl-only", action="store_true", help="omit both Go and Rust")
-    parser.add_argument("--no-rust", action="store_true", help="omit Rust")
+    parser.add_argument("--atl-only", action="store_true", help="omit external comparisons")
+    if not dotnet:
+        parser.add_argument("--no-rust", action="store_true", help="omit Rust")
     parser.add_argument("--cache-dir", type=absolute, default=ROOT / ".local-build/comparisons",
-                        help="directory for reusable Go and Rust measurements")
+                        help="directory for reusable external measurements")
 
 
 def digest(value):
@@ -39,7 +42,10 @@ def file_hash(path):
 
 def sources(topic, language):
     folder = ROOT / "targeted" / topic / language
-    if language == "go":
+    if language == "csharp":
+        yield from folder.glob("*.cs")
+        yield from folder.glob("*.csproj")
+    elif language == "go":
         yield ROOT / "go.mod"
         if (ROOT / "go.sum").exists():
             yield ROOT / "go.sum"
@@ -88,7 +94,8 @@ class Comparisons:
             return False
         files = list(inputs if inputs is not None else sources(topic, language))
         files.extend(self.scripts)
-        tools = [version("rustc" if language == "rust" else "go")]
+        compiler = {"rust": "rustc", "go": "go", "csharp": "dotnet"}[language]
+        tools = [version(compiler)]
         if cargo:
             tools.append(version("cargo"))
         key = digest({
@@ -113,7 +120,7 @@ class Comparisons:
 
         for language, (topic, path, key, hit) in self.pending.items():
             if hit is None:
-                labels = {"go", "go2"} if language == "go" else {"rust"}
+                labels = {"go", "go2"} if language == "go" else {language}
                 samples = {k: v for k, v in rows.items() if k.split(".")[-2] in labels}
                 if not samples:
                     raise ValueError(f"missing {topic} measurements for {language}")

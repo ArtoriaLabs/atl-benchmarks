@@ -23,6 +23,8 @@ VARIANTS = {
 def allocation_free(label, variant):
     # Stable guarantees of these workloads. No machine-specific time limits.
     group, operation = label.rsplit(".", 1)
+    if group == "nodes":
+        return operation != "build"
     if group in {"math", "domain", "index", "cleanup"}:
         return True
     if operation in {"hit", "miss", "update", "iterate", "sparse", "reuse", "fixed",
@@ -88,10 +90,13 @@ def measure(programs, samples, target):
                         continue
                     case = f"{label}.{name}."
                     if counting:
-                        calls, size = values[-2:]
+                        # .NET exposes allocated bytes, without the request count.
+                        size = values[-1]
+                        calls = None if name == "csharp" else values[-2]
                         if (calls or size) and name not in {"go", "rust"} and not name.endswith("baseline") and allocation_free(label, name):
                             raise ValueError(f"{label}.{name} should not allocate, got {calls} requests, {size} B")
-                        rows[case + "allocs"].append(calls)
+                        if calls is not None:
+                            rows[case + "allocs"].append(calls)
                         rows[case + "bytes_per_op"].append(size / operations)
                     else:
                         if values[0] <= 0:

@@ -1,0 +1,146 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+const count int64 = 1024
+const rounds int64 = 4096
+const builds int64 = 256
+
+interface Transform {
+    @pure @no_heap
+    func apply(tick int64) int64
+}
+
+@abstract
+class Node: Transform {
+    @readonly var id int64
+    var state int64
+
+    func new(id int64) {
+        this.id = id
+    }
+
+    @inline @pure @no_heap
+    func direct(tick int64) int64 {
+        return this.id.wrap_add(tick)
+    }
+
+    @abstract @pure @no_heap
+    func apply(tick int64) int64
+
+    @traversal @no_heap
+    func notify(tick int64) {
+        this.state = this.state.wrap_add(tick)
+    }
+}
+
+@sealed
+class Add: Node {
+    @override @pure @no_heap
+    func apply(tick int64) int64 {
+        return this.id.wrap_add(tick)
+    }
+
+    @extend_traversal @no_heap
+    func notify(tick int64) {
+        this.state = this.state.wrap_add(this.id)
+    }
+}
+
+@sealed
+class Flip: Node {
+    @override @pure @no_heap
+    func apply(tick int64) int64 {
+        return this.id ^ tick
+    }
+
+    @extend_traversal @no_heap
+    func notify(tick int64) {
+        this.state = this.state ^ this.id
+    }
+}
+
+@inline @pure @no_heap
+func through_interface(item Transform, tick int64) int64 {
+    return item.apply(tick)
+}
+
+func populate(@borrow_mut nodes List<@owned Node>, seed int64) Result {
+    for index in int64(0)..count {
+        id := index.wrap_mul(73).wrap_add(seed) & 1023
+        if id < 512 {
+            nodes.append_reserved(Add.new(id)?)?
+        } else {
+            nodes.append_reserved(Flip.new(id)?)?
+        }
+    }
+}
+
+@bench
+func classes(@borrow_mut b testing.B) Result {
+    nodes := List<@owned Node>.new(count)?
+    defer nodes.destroy()
+    populate(nodes, 19)?
+    operations := count.wrap_mul(rounds)
+    var sum int64
+
+    b.start()?
+    for tick in int64(0)..rounds {
+        for node in nodes {
+            sum = sum.wrap_add(node.direct(tick))
+        }
+    }
+    b.report("nodes", operations, sum, "direct")?
+
+    sum = 0
+    b.start()?
+    for tick in int64(0)..rounds {
+        for node in nodes {
+            sum = sum.wrap_add(node.apply(tick))
+        }
+    }
+    b.report("nodes", operations, sum, "virtual")?
+
+    sum = 0
+    b.start()?
+    for tick in int64(0)..rounds {
+        for node in nodes {
+            sum = sum.wrap_add(through_interface(node, tick))
+        }
+    }
+    b.report("nodes", operations, sum, "interface")?
+
+    sum = 0
+    b.start()?
+    for tick in int64(0)..rounds {
+        for node in nodes {
+            if add := node as Add {
+                sum = sum.wrap_add(add.id ^ tick)
+            }
+        }
+    }
+    b.report("nodes", operations, sum, "cast")?
+
+    sum = 0
+    b.start()?
+    for tick in int64(0)..rounds {
+        for @borrow_mut node in nodes {
+            node.notify(tick)
+            sum = sum.wrap_add(node.state)
+        }
+    }
+    b.report("nodes", operations, sum, "traversal")?
+
+    nodes.clear()
+    sum = 0
+    b.start()?
+    for round in int64(0)..builds {
+        populate(nodes, round)?
+        for node in nodes {
+            sum = sum.wrap_add(node.apply(round))
+        }
+        nodes.clear()
+    }
+    b.report("nodes", count.wrap_mul(builds), sum, "build")?
+}
