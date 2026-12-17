@@ -30,20 +30,22 @@ heap totals. ATL always runs, including a requested baseline.
 
 ## Reusing comparisons
 
-The Python runners cache Go and Rust samples separately under
+The Python runners cache Go, Rust and C# samples separately under
 `atl-benchmarks/.local-build/comparisons`. Reuse requires matching benchmark
 sources, shared helpers, runner, toolchain, host, target and workload options
 (including sample count). Changing the ATL build or output path keeps those
 entries usable. The JSON `comparisons` section records cache hits and original
 measurement times. A checksum mismatch fails the run.
 
-Use `--force` for fresh comparisons, especially before publishing results.
-Use `--atl-only` to skip both external tools, `--no-rust` to skip Rust, or
+Use `--force` when fresh comparisons are necessary.
+Use `--atl-only` to skip external tools, `--no-rust` to skip Rust where supported, or
 `--cache-dir PATH` to choose a different cache directory.
 
 ## Release measurements
 
-ATL v0.0.8, AMD64. Arrows start at the published v0.0.7 median.
+The tables below cover ATL v0.0.8 on AMD64. Arrows start at v0.0.7.
+[Classes](targeted/classes/README.md) and [compiler](targeted/compiler/README.md)
+track the development build after v0.0.9.
 Targeted tables use seven Windows samples and five Linux samples unless
 specified. Lists use 15 on each. Repeat runs are pooled before taking
 the median. Host load varies between runs.
