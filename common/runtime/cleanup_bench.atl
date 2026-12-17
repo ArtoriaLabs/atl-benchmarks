@@ -1,0 +1,79 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.errors import CommonError
+
+@private var releases, rejected int64
+
+struct Handle {
+	var id int64
+
+	@no_heap
+	func new(id int64) {
+		this.id = id
+	}
+
+	@inline @no_heap
+	func destroy() {
+		releases = releases.wrap_add(this.id)
+	}
+}
+
+@no_heap
+func record(id int64) {
+	rejected = rejected.wrap_add(id)
+}
+
+// Both variants have the same order, ownership transfers and effects.
+// EXPLICIT also runs on compilers predating the owner keywords.
+@no_heap
+func acquire(id int64, fail bool) Result<Handle> {
+#ifdef EXPLICIT
+	owner := Handle.new(id)?
+	@on_error defer owner.destroy()
+	scratch := Handle.new(id)?
+	defer scratch.destroy()
+#else
+	pending owner := Handle.new(id)?
+	scoped scratch := Handle.new(id)?
+#endif
+	@on_error defer record(id)
+	if fail {
+		return_err CommonError.InvalidValue
+	}
+	return owner
+}
+
+func measure(@borrow_mut b testing.B, mask int64, name string) Result {
+	n := int64(2097152)
+	releases = 0
+	rejected = 0
+	b.start()?
+	for i in int64(1)..n.wrap_add(1) {
+		result := acquire(i, (i & mask) == 0)
+		if result is Result.Err {
+			result.ignore_error()
+			continue
+		}
+		value := move(result.value)
+		value.destroy()
+	}
+	b.report("owners", n, releases ^ rejected, name)?
+	stride := mask.wrap_add(1)
+	count := checked(n / stride)?
+	assert(releases == n.wrap_mul(n.wrap_add(1)))?
+	assert(rejected == count.wrap_mul(count.wrap_add(1)).wrap_mul(stride) / 2)?
+#ifdef HEAP_STATS
+	sample := b.result()?
+	assert(!sample.requests && !sample.bytes)?
+#endif
+}
+
+@bench
+func owners(@borrow_mut b testing.B) Result {
+	measure(b, 2097151, "one_error")?
+	measure(b, 255, "one_in_256")?
+	measure(b, 1, "half")?
+	measure(b, 0, "all_errors")?
+}
