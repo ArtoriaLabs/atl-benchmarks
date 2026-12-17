@@ -19,8 +19,7 @@ func json_decode(@borrow_mut b testing.B) Result {
 
 @bench
 func json_encode(@borrow_mut b testing.B) Result {
-	packet := json.decode<Packet>(payload)?
-	defer packet.destroy()
+	scoped packet := json.decode<Packet>(payload)?
 	for b.loop() {
 		text := json.encode(packet)?
 		b.checksum = b.checksum.wrap_add(text.len)
@@ -30,10 +29,8 @@ func json_encode(@borrow_mut b testing.B) Result {
 
 @bench
 func protobuf_decode(@borrow_mut b testing.B) Result {
-	sample := json.decode<Packet>(payload)?
-	defer sample.destroy()
-	wire := protobuf.encode(sample)?
-	defer wire.destroy()
+	scoped sample := json.decode<Packet>(payload)?
+	scoped wire := protobuf.encode(sample)?
 	for b.loop() {
 		packet := protobuf.decode<Packet>(wire)?
 		b.checksum = b.checksum.wrap_add(packet.checksum())
@@ -43,8 +40,7 @@ func protobuf_decode(@borrow_mut b testing.B) Result {
 
 @bench
 func protobuf_encode(@borrow_mut b testing.B) Result {
-	packet := json.decode<Packet>(payload)?
-	defer packet.destroy()
+	scoped packet := json.decode<Packet>(payload)?
 	for b.loop() {
 		wire := protobuf.encode(packet)?
 		b.checksum = b.checksum.wrap_add(wire.len)
@@ -54,10 +50,8 @@ func protobuf_encode(@borrow_mut b testing.B) Result {
 
 @bench
 func binary_decode(@borrow_mut b testing.B) Result {
-	sample := json.decode<Packet>(payload)?
-	defer sample.destroy()
-	wire := binary.encode(sample)?
-	defer wire.destroy()
+	scoped sample := json.decode<Packet>(payload)?
+	scoped wire := binary.encode(sample)?
 	for b.loop() {
 		packet := binary.decode<Packet>(wire)?
 		b.checksum = b.checksum.wrap_add(packet.checksum())
@@ -67,8 +61,7 @@ func binary_decode(@borrow_mut b testing.B) Result {
 
 @bench
 func binary_encode(@borrow_mut b testing.B) Result {
-	packet := json.decode<Packet>(payload)?
-	defer packet.destroy()
+	scoped packet := json.decode<Packet>(payload)?
 	for b.loop() {
 		wire := binary.encode(packet)?
 		b.checksum = b.checksum.wrap_add(wire.len)

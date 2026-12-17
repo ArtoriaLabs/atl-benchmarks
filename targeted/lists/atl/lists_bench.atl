@@ -6,8 +6,7 @@ from std.collections.lists.small import SmallList
 import std.testing
 
 func plain(count, seed, capacity int64) Result<int64> {
-	values := List<int64>.new(capacity)?
-	defer values.destroy()
+	scoped values := List<int64>.new(capacity)?
 	for i in int64(0)..count {
 		values.append(i ^ seed)?
 	}
@@ -19,8 +18,7 @@ func plain(count, seed, capacity int64) Result<int64> {
 }
 
 func small(count, seed int64) Result<int64> {
-	values := SmallList<int64, 8>.new()?
-	defer values.destroy()
+	scoped values := SmallList<int64, 8>.new()?
 	for i in int64(0)..count {
 		values.append(i ^ seed)?
 	}
@@ -45,8 +43,7 @@ func fixed(count, seed int64) Result<int64> {
 }
 
 func measure(@borrow_mut b testing.B, count, builds int64) Result {
-	label := f"n{count}"?
-	defer label.destroy()
+	scoped label := f"n{count}"?
 	operations := count.wrap_mul(builds)
 	var sum int64
 	b.start()?
@@ -78,8 +75,7 @@ func measure(@borrow_mut b testing.B, count, builds int64) Result {
 		b.report(label, operations, sum, "fixed")?
 	}
 
-	values := List<int64>.new(count)?
-	defer values.destroy()
+	scoped values := List<int64>.new(count)?
 	sum = 0
 	b.start()?
 	for round in int64(0)..builds {

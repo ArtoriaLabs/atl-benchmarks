@@ -9,12 +9,9 @@ from bench.targeted.packets.atl.packet import Packet, payload
 
 @bench
 func asset_encode(@borrow_mut b testing.B) Result {
-	packet := json.decode<Packet>(payload)?
-	defer packet.destroy()
-	expected := binary.encode(packet)?
-	defer expected.destroy()
-	actual := asset.encode(packet)?
-	defer actual.destroy()
+	scoped packet := json.decode<Packet>(payload)?
+	scoped expected := binary.encode(packet)?
+	scoped actual := asset.encode(packet)?
 	assert(actual == expected)?
 	for b.loop() {
 		wire := asset.encode(packet)?
@@ -25,14 +22,10 @@ func asset_encode(@borrow_mut b testing.B) Result {
 
 @bench
 func asset_decode(@borrow_mut b testing.B) Result {
-	sample := json.decode<Packet>(payload)?
-	defer sample.destroy()
-	wire := binary.encode(sample)?
-	defer wire.destroy()
-	decoded := asset.decode<Packet>(wire)?
-	defer decoded.destroy()
-	actual := binary.encode(decoded)?
-	defer actual.destroy()
+	scoped sample := json.decode<Packet>(payload)?
+	scoped wire := binary.encode(sample)?
+	scoped decoded := asset.decode<Packet>(wire)?
+	scoped actual := binary.encode(decoded)?
 	assert(actual == wire)?
 	for b.loop() {
 		packet := asset.decode<Packet>(wire)?

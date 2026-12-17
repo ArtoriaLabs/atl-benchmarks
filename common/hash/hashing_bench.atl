@@ -55,8 +55,7 @@ func measure(@borrow_mut b testing.B, input string, blake bool) Result {
 
 @bench
 func hashing(@borrow_mut b testing.B) Result {
-	data := pattern(16777216)?
-	defer data.destroy()
+	scoped data := pattern(16777216)?
 	shift := b.sample_index() % sizes.len
 	for i in int64(0)..sizes.len {
 		n := sizes[i.wrap_add(shift) % sizes.len]?

@@ -6,8 +6,7 @@ import std.testing
 @bench
 func dispatch(@borrow_mut b testing.B) Result {
 	var state uint64 = 125692
-	keys := List<ELEMENT>.new(8192)?
-	defer keys.destroy()
+	scoped keys := List<ELEMENT>.new(8192)?
 	var expected int64
 	for i in 0..8192 {
 		state = state.wrap_mul(6364136223846793005).wrap_add(1)

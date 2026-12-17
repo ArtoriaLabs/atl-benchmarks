@@ -79,8 +79,7 @@ func populate(@borrow_mut nodes List<@owned Node>, seed int64) Result {
 
 @bench
 func classes(@borrow_mut b testing.B) Result {
-	nodes := List<@owned Node>.new(count)?
-	defer nodes.destroy()
+	scoped nodes := List<@owned Node>.new(count)?
 	populate(nodes, 19)?
 	operations := count.wrap_mul(rounds)
 	var sum int64

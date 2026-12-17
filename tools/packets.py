@@ -92,8 +92,7 @@ func main() int32 {{
 }}
 
 func decode() Result {{
-	value := json.decode<{typ}>(`{payload}`)?
-	defer value.destroy()
+	scoped value := json.decode<{typ}>(`{payload}`)?
 	println({path}.id)
 }}
 """

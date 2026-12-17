@@ -14,26 +14,21 @@ const (
 // Comment padding varies file size independently of declaration count.
 func leaf(path Path, id int64, padding string) Result {
 	length := lengths[id % lengths.len]?
-	code := f"func value() int64 {{\n    return {id}\n}}\n//"?
-	defer code.destroy()
+	scoped code := f"func value() int64 {{\n    return {id}\n}}\n//"?
 	fill := padding.prefix(length.wrap_sub(code.len))
 	return path.write_text(f"{code}{fill}"?)
 }
 
 func group(root Path, index int64, padding string) Result<int64> {
-	path := root.join(f"g{index}"?)?
-	defer path.destroy()
+	scoped path := root.join(f"g{index}"?)?
 	path.make_dirs()?
-	imports := List<uint8>.new()?
-	defer imports.destroy()
-	body := List<uint8>.new()?
-	defer body.destroy()
+	scoped imports := List<uint8>.new()?
+	scoped body := List<uint8>.new()?
 	var sum int64
 	for j in int64(0)..width {
 		id := index.wrap_mul(width).wrap_add(j)
 		sum = sum.wrap_add(id)
-		file := f"item{j}.atl"?
-		defer file.destroy()
+		scoped file := f"item{j}.atl"?
 		leaf(checked(path / file)?, id, padding)?
 		imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
 		body.extend(f"    total = total.wrap_add(v{j}())\n"?)?
@@ -54,23 +49,17 @@ func main() int32 {
 }
 
 func run() Result<void, Error> {
-	root := Path.argument(0)?
-	defer root.destroy()
+	scoped root := Path.argument(0)?
 	root.make_dirs()?
-	files := root.files()?
-	defer files.destroy()
-	dirs := root.directories()?
-	defer dirs.destroy()
+	scoped files := root.files()?
+	scoped dirs := root.directories()?
 	if files.len || dirs.len {
 		return_err Error.literal("benchmark output directory must be empty")
 	}
 	(checked(root / "atl.mod")?).write_text("module sample\n")?
-	padding := "x".repeat(8192)?
-	defer padding.destroy()
-	imports := List<uint8>.new()?
-	defer imports.destroy()
-	body := List<uint8>.new()?
-	defer body.destroy()
+	scoped padding := "x".repeat(8192)?
+	scoped imports := List<uint8>.new()?
+	scoped body := List<uint8>.new()?
 	var expected int64
 	for i in int64(0)..groups {
 		expected = expected.wrap_add(group(root, i, padding)?)

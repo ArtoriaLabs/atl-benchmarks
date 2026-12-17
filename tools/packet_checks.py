@@ -28,8 +28,7 @@ func main() int32 {
 }
 
 func check_all() Result<int64, Error> {
-	data := Path("wire.bin").read_text()?
-	defer data.destroy()
+	scoped data := Path("wire.bin").read_text()?
 	var pos int64
 	for i, entry in messages {
 		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
@@ -38,8 +37,7 @@ func check_all() Result<int64, Error> {
 			start := pos.wrap_add(1)
 			pos = start.wrap_add(size)
 			bytes := data.slice(start, pos)?
-			record := pb.decode_dynamic(entry.record, bytes)?
-			defer record.destroy()
+			scoped record := pb.decode_dynamic(entry.record, bytes)?
 			view := attributes.project<pb.protobuf_field>(record.view())?
 			var found bool
 			for field in view.fields() {
@@ -50,8 +48,7 @@ func check_all() Result<int64, Error> {
 				}
 			}
 			assert(found)?
-			encoded := pb.encode_dynamic(record)?
-			defer encoded.destroy()
+			scoped encoded := pb.encode_dynamic(record)?
 			assert(encoded == (pass == 0 ? bytes : ""))?
 		}
 	}

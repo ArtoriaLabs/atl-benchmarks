@@ -16,8 +16,7 @@ class Item {
 @bench
 func allocation(@borrow_mut b testing.B) Result {
 #ifdef ARENA
-	pool := Arena.new(32)?
-	defer pool.destroy()
+	scoped pool := Arena.new(32)?
 #endif
 	var checksum int64
 	b.start()?

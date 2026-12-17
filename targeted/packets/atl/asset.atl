@@ -42,8 +42,7 @@ func check_list(info meta.FieldType) Result {
 
 @private
 func write(view meta.RecordView<field>) Result<@owned string> {
-	out := List<uint8>.new(128)?
-	@on_error defer out.destroy()
+	pending out := List<uint8>.new(128)?
 	write_record(out, view, 0)?
 	return out.take_string()
 }

@@ -51,8 +51,7 @@ func cost(op int32) int32 {
 
 func numbers(@borrow_mut b testing.B, batch, passes int64) Result {
 	var state uint64 = 125692
-	keys := List<int32>.new(batch)?
-	defer keys.destroy()
+	scoped keys := List<int32>.new(batch)?
 	for i in int64(0)..batch {
 		state = state.wrap_mul(6364136223846793005).wrap_add(1)
 		keys.append_reserved(int32((state >> 32) & 15))?

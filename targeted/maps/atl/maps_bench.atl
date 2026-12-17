@@ -14,8 +14,7 @@ from std.collections.string_table import StringTable
 import std.testing
 
 func construct<K>(keys K[], reserve int64) Result<int64> {
-	table := Table<K, int64>.new(reserve)?
-	defer table.destroy()
+	scoped table := Table<K, int64>.new(reserve)?
 	for i, key in keys {
 		table[key]? = i
 	}
@@ -54,8 +53,7 @@ func probe<K>(@borrow_mut b testing.B, label string, keys, other K[], builds, sc
 	grown := build<K>(keys, builds, 0)?
 	b.report(label, inserts, grown, "grow")?
 
-	table := Table<K, int64>.new(n)?
-	defer table.destroy()
+	scoped table := Table<K, int64>.new(n)?
 	for i, key in keys {
 		table[key]? = i
 	}
@@ -125,10 +123,8 @@ func probe<K>(@borrow_mut b testing.B, label string, keys, other K[], builds, sc
 
 // Fixed shuffle for repeatable key distributions. Misses differ by one.
 func ids(@borrow_mut b testing.B, n, builds, scans int64) Result {
-	keys := List<int64>.new(n)?
-	defer keys.destroy()
-	other := List<int64>.new(n)?
-	defer other.destroy()
+	scoped keys := List<int64>.new(n)?
+	scoped other := List<int64>.new(n)?
 	var state uint64 = 125692
 	for i in int64(0)..n {
 		keys.append_reserved(i.wrap_mul(32771))?
@@ -147,10 +143,8 @@ func ids(@borrow_mut b testing.B, n, builds, scans int64) Result {
 // Alternate successive states of a full-period generator. Unlike shuffled
 // IDs these keys exercise all 64 bits and have no fixed stride.
 func random_keys(@borrow_mut b testing.B, n, builds, scans int64) Result {
-	keys := List<int64>.new(n)?
-	defer keys.destroy()
-	other := List<int64>.new(n)?
-	defer other.destroy()
+	scoped keys := List<int64>.new(n)?
+	scoped other := List<int64>.new(n)?
 	var state uint64 = 125692
 	for i in int64(0)..n {
 		state = state.wrap_mul(6364136223846793005).wrap_add(1)
@@ -162,8 +156,7 @@ func random_keys(@borrow_mut b testing.B, n, builds, scans int64) Result {
 }
 
 func intern(names string[]) Result<int64> {
-	pool := StringTable<int64>.new()?
-	defer pool.destroy()
+	scoped pool := StringTable<int64>.new()?
 	var sum int64
 	for i, key in names {
 		sum = sum.wrap_add(pool.intern(key, i)?)
@@ -172,10 +165,8 @@ func intern(names string[]) Result<int64> {
 }
 
 func strings(@borrow_mut b testing.B, n, builds, scans int64) Result {
-	names := List<@owned string>.new(n)?
-	defer names.destroy()
-	other := List<@owned string>.new(n)?
-	defer other.destroy()
+	scoped names := List<@owned string>.new(n)?
+	scoped other := List<@owned string>.new(n)?
 	for i in int64(0)..n {
 		names.append_reserved(f"src/compiler/parser/{i}/syntax/tree.atl"?)?
 		other.append_reserved(f"src/compiler/parser/{i}/syntax/tree.txt"?)?
@@ -188,8 +179,7 @@ func strings(@borrow_mut b testing.B, n, builds, scans int64) Result {
 		sum = sum.wrap_add(intern(names.view())?)
 	}
 	b.report("intern", n.wrap_mul(builds), sum, "grow")?
-	index := StringTable<int64>.new()?
-	defer index.destroy()
+	scoped index := StringTable<int64>.new()?
 	for i, key in names {
 		_ = index.intern(key, i)?
 	}

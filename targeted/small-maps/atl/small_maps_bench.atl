@@ -30,8 +30,7 @@ func build<const N>(keys int64[], seed int64) Result<int64> {
 }
 
 func measure<const N>(@borrow_mut b testing.B, n, rounds int64) Result {
-	label := f"n{n}"?
-	defer label.destroy()
+	scoped label := f"n{n}"?
 	var ids int64[N]
 	for i in int64(0)..n {
 		ids[i]? = i.wrap_mul(32771)

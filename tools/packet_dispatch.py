@@ -48,10 +48,8 @@ func dispatch(data string) Result<int64> {
 	var total int64
 	for i, entry in messages {
 		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
-		value := pb.decode_dynamic(entry.record, data)?
-		defer value.destroy()
-		wire := pb.encode_dynamic(value)?
-		defer wire.destroy()
+		scoped value := pb.decode_dynamic(entry.record, data)?
+		scoped wire := pb.encode_dynamic(value)?
 		assert(wire == data)?
 		total = total.wrap_add(wire.len)
 	}
@@ -145,8 +143,7 @@ func observed<T>(@borrow value T) Result<@owned string> {
             target = f"protocol.Message{i}"
             initial = f"pb.decode<{target}>(data)" if operation in ("typed", "decode") else f"{target}.new()"
             yield f"""	{{
-		value := {initial}?
-		defer value.destroy()
+		scoped value := {initial}?
 """
             if operation == "decode_into":
                 yield "\t\tpb.decode_into(value, data)?\n"

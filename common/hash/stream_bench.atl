@@ -44,12 +44,10 @@ func stream(@borrow_mut b testing.B) Result {
 	}
 	bytes := total.try_mul(repetitions)?
 	records := repetitions.try_mul(lengths.len)?
-	input := pattern(window.try_add(largest)?)?
-	defer input.destroy()
+	scoped input := pattern(window.try_add(largest)?)?
 	for pass in int64(0)..5 {
 		offset := pass.try_mul(bytes)?
-		variant := f"{pass}"?
-		defer variant.destroy()
+		scoped variant := f"{pass}"?
 		for order in int64(0)..2 {
 			blake := ((pass + order) & 1) == 0
 			label := blake ? "b3" : "sha"
