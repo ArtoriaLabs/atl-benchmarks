@@ -12,11 +12,11 @@ import std.testing
 
 @bench @no_heap
 func mix(@borrow_mut b testing.B) {
-    var x uint32 = 42
-    for b.loop() {
-        x = (x ^ (x >> 13)).wrap_mul(16777619)
-    }
-    b.checksum = int64(x)
+	var x uint32 = 42
+	for b.loop() {
+		x = (x ^ (x >> 13)).wrap_mul(16777619)
+	}
+	b.checksum = int64(x)
 }
 ```
 

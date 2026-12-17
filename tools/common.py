@@ -12,19 +12,22 @@ from measure import EXE, ROOT, absolute, run, save
 
 COMMON = ROOT / "common"
 SAMPLES = 5
+RUNTIME_CASES = {
+    "heap": ("runtime/allocation", [], []),
+    "arena": ("runtime/allocation", ["-D", "ARENA"], []),
+    "compute": ("runtime/compute", [], ["-n", "4"]),
+    "cleanup": ("runtime/cleanup", [], []),
+    "hash": ("hash/hashing", [], ["-time", "50ms"]),
+    "hex": ("hash/hashing", ["-D", "HEX"], ["-time", "50ms"]),
+    "stream": ("hash/stream", [], []),
+}
 
 
-def runtime(tool, work, rows):
-    cases = [
-        ("heap", "runtime/allocation", [], []),
-        ("arena", "runtime/allocation", ["-D", "ARENA"], []),
-        ("compute", "runtime/compute", [], ["-n", "4"]),
-        ("hash", "hash/hashing", [], ["-time", "50ms"]),
-        ("hex", "hash/hashing", ["-D", "HEX"], ["-time", "50ms"]),
-        ("stream", "hash/stream", [], []),
-    ]
+def runtime(tool, work, rows, only):
     checks = {}
-    for label, source, defines, options in cases:
+    for label, (source, defines, options) in RUNTIME_CASES.items():
+        if only != "runtime" and only != label:
+            continue
         print("Running", label, flush=True)
         entry = COMMON / (source + "_bench.atl")
         # The stream benchmark rotates offsets across five internal batches.
@@ -81,14 +84,16 @@ def source_cache(tool, work, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", required=True, type=absolute)
-    parser.add_argument("--only", required=True, choices=["runtime", "cache"])
+    parser.add_argument("--only", required=True, choices=["runtime", "cache", *RUNTIME_CASES])
     parser.add_argument("--out", required=True, type=absolute)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rows = defaultdict(list)
-    measure = runtime if args.only == "runtime" else source_cache
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
-        measure(args.atl, Path(scratch), rows)
+        if args.only == "cache":
+            source_cache(args.atl, Path(scratch), rows)
+        else:
+            runtime(args.atl, Path(scratch), rows, args.only)
     for name, values in rows.items():
         if name.endswith((".ns", "_ms")) and len(values) != SAMPLES:
             raise ValueError(f"expected {SAMPLES} samples for {name}, got {len(values)}")

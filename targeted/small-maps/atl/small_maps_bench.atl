@@ -17,11 +17,10 @@ func build<const N>(keys int64[], seed int64) Result<int64> {
 	var table FixedMap<int64, int64, N>
 #else
 #ifdef SMALL
-	table := SmallMap<int64, int64, 8>.new()?
+	scoped table := SmallMap<int64, int64, 8>.new()?
 #else
-	table := Map<int64, int64>.new()?
+	scoped table := Map<int64, int64>.new()?
 #endif
-	defer table.destroy()
 #endif
 	for i, key in keys {
 		table[key]? = i ^ seed
@@ -48,11 +47,10 @@ func measure<const N>(@borrow_mut b testing.B, n, rounds int64) Result {
 	var table FixedMap<int64, int64, N>
 #else
 #ifdef SMALL
-	table := SmallMap<int64, int64, 8>.new()?
+	scoped table := SmallMap<int64, int64, 8>.new()?
 #else
-	table := Map<int64, int64>.new()?
+	scoped table := Map<int64, int64>.new()?
 #endif
-	defer table.destroy()
 #endif
 	for i, key in keys {
 		table[key]? = i

@@ -163,8 +163,7 @@ func observed<T>(@borrow value T) Result<@owned string> {
                     yield "\t\tvalue.number = 7\n"
                     expected = r'"\x08\x07"'
                 encode = "observed" if operation == "counted" else "pb.encode"
-                yield f"""		wire := {encode}(value)?
-		defer wire.destroy()
+                yield f"""		scoped wire := {encode}(value)?
 		assert(wire == {expected})?
 		total = total.wrap_add(wire.len)
 """

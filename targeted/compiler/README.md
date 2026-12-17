@@ -1,6 +1,7 @@
 # Compiler performance
 
-Arrows compare ATL v0.0.8 with the development build after v0.0.9.
+Self-build arrows compare the development builds after v0.0.9 and v0.0.10.
+Application and macro arrows retain the v0.0.8 to post-v0.0.9 comparison.
 Windows and Linux VM medians use 31 and 15 samples for self-builds,
 16 and five for application builds, and seven and five for macros.
 Go and Rust rows retain the v0.0.8 comparison results.
@@ -12,20 +13,44 @@ Phase and allocation rows use release mode. The allocation pass runs separately.
 
 | Self-build | Windows | Linux |
 | --- | ---: | ---: |
-| Release wall, ms | 146.16 → 146.00 | 437.74 → 438.08 |
-| Debug wall, ms | 155.06 → 157.88 | 449.39 → 471.43 |
-| Load + parse, ms | 49.77 → 46.24 | 115.03 → 114.76 |
-| Resolve, ms | 4.28 → 4.66 | 18.36 → 18.40 |
-| Analyze + x64, ms | 60.23 → 63.63 | 226.97 → 233.60 |
-| Optimize, ms | 4.53 → 4.85 | 14.32 → 14.25 |
-| Encode, ms | 7.29 → 7.68 | 32.40 → 32.52 |
-| Serialize object, ms | 0.45 → 0.47 | 4.12 → 3.62 |
-| Heap requests | 4,383 → 4,717 | 4,328 → 4,663 |
-| Requested MiB | 119.27 → 112.66 | 118.50 → 112.71 |
-| Release object, bytes | 1,360,764 → 1,464,767 | 1,571,184 → 1,691,336 |
+| Release wall, ms | 146.00 → 153.61 | 438.08 → 466.96 |
+| Debug wall, ms | 157.88 → 166.18 | 471.43 → 521.39 |
+| Load + parse, ms | 46.24 → 47.34 | 114.76 → 122.43 |
+| Resolve, ms | 4.66 → 4.95 | 18.40 → 20.99 |
+| Analyze + x64, ms | 63.63 → 68.93 | 233.60 → 253.22 |
+| Optimize, ms | 4.85 → 5.17 | 14.25 → 15.58 |
+| Encode, ms | 7.68 → 8.04 | 32.52 → 33.40 |
+| Serialize object, ms | 0.47 → 0.49 | 3.62 → 4.10 |
+| Heap requests | 4,717 → 4,836 | 4,663 → 4,781 |
+| Requested MiB | 112.66 → 112.55 | 112.71 → 108.33 |
+| Release object, bytes | 1,464,767 → 1,476,425 | 1,691,336 → 1,703,952 |
 
-Each compiler builds its own sources. Use `--fixture <pinned-src>` with
-`--baseline <older-atl>` for a comparison on identical input.
+Each compiler builds its own sources. For a fixed-input comparison, use
+`--fixture <pinned-src> --baseline <older-atl>`. Both tools built the same
+`1b0f67a` tree with the old `pending` identifiers renamed. Windows includes
+91 alternating pairs and Linux 15. The paired change is the median difference
+within each pair. It can differ from the difference between the two medians.
+
+| Fixed source, `1b0f67a` → `28a2e48` | Windows | Linux |
+| --- | ---: | ---: |
+| Release wall, ms | 155.83 → 153.94 | 467.96 → 458.02 |
+| Debug wall, ms | 175.90 → 173.50 | 546.18 → 522.90 |
+| Paired release change, ms | +1.26 | -1.15 |
+| Paired debug change, ms | -0.54 | -9.97 |
+| Release object, bytes | 1,465,766 → 1,462,034 | 1,692,440 → 1,688,248 |
+
+### Cleanup analysis
+
+Windows release builds of `tests/toolchain/cleanup.py`'s generated function.
+Alternate `543c172` and `28a2e48` for 15 pairs. Every initializer can fail,
+and every pair must emit identical objects. Times include startup and output.
+
+| Bindings | Median wall, ms | Object, bytes |
+| ---: | ---: | ---: |
+| 192 | 12.33 → 11.85 | 34,542 |
+| 768 | 24.34 → 17.91 | 140,386 |
+| 2,048 | 85.35 → 38.84 | 375,486 |
+| 4,096 | 264.86 → 82.36 | 751,654 |
 
 ## Build an application
 
@@ -57,7 +82,7 @@ Heap totals cover the whole object build, including resizes.
 | Function-like | 15.30 → 12.71 | 37.75 → 36.10 | 2,345 | 36.06 |
 
 ```sh
-python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --samples 7 --out .local-build/perf/compiler.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --samples 7 --only macros --out .local-build/perf/macros.json
 ```
 
