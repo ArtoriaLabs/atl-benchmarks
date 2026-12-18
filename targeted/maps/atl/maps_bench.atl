@@ -196,7 +196,7 @@ func strings(@borrow_mut b testing.B, n, builds, scans int64) Result {
 	b.start()?
 	for pass in int64(0)..scans {
 		for key in other {
-			if !index.find(key)? {
+			if index.find(key)? == 0 {
 				missed = missed.wrap_add(1)
 			}
 		}

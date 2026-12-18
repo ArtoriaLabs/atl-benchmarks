@@ -53,7 +53,7 @@ func run() Result<void, Error> {
 	root.make_dirs()?
 	scoped files := root.files()?
 	scoped dirs := root.directories()?
-	if files.len || dirs.len {
+	if files.len != 0 || dirs.len != 0 {
 		return_err Error.literal("benchmark output directory must be empty")
 	}
 	(checked(root / "atl.mod")?).write_text("module sample\n")?

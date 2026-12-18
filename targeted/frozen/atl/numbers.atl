@@ -10,7 +10,7 @@ const costs := {
 	12: 10, 13: 5, 14: 3, 15: 7,
 }
 
-@pure @no_heap
+@pure
 func cost(op int32) int32 {
 	switch op {
 		case 0:
