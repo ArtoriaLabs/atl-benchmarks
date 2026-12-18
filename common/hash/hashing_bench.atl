@@ -1,6 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+import std.hash
 import std.testing
 from bench.common.support.inputs import pattern
 
@@ -11,7 +12,9 @@ const sizes = int64[12]{
 }
 
 #ifndef HEX
+#ifndef WINDOWS
 @no_heap
+#endif
 #endif
 func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64> {
 	var checksum uint64
