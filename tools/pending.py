@@ -35,10 +35,12 @@ struct Resource {
 
 struct Bundle {
 """
-    fields = count if case in ("fields", "scoped") else 1
+    fields = count if case in ("fields", "scoped", "outer") else 1
     for i in range(fields):
         yield f"\tvar field{i} Resource\n"
     yield "\n\tfunc new(seed int64) {\n"
+    if case == "outer":
+        yield "\t\tscoped scratch := Resource.new(seed)?\n"
     for i in range(count):
         if case == "scoped":
             yield "\t\t{\n\t\t\tscoped scratch := Resource.new(seed)?\n"
@@ -52,7 +54,7 @@ struct Bundle {
             yield "\t\t\tnext.destroy()\n"
             if case == "middle":
                 yield "\t\t\ttail.destroy()\n"
-        if case != "fields":
+        if case not in ("fields", "outer"):
             yield "\t\t}\n"
     yield "\t}\n\n\tfunc destroy() {\n"
     for i in reversed(range(fields)):
@@ -79,7 +81,7 @@ def measure(args, work):
     rows = defaultdict(list)
     source = work / "main.atl"
     for count in args.sizes:
-        for case in ("fields", "scoped", "consume", "middle"):
+        for case in ("fields", "scoped", "outer", "consume", "middle"):
             source.write_text("".join(program(case, count)), encoding="utf-8", newline="\n")
             for attempt in range(args.samples + 1):
                 for name, tool in ordered(tools, attempt):

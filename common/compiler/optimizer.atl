@@ -1,0 +1,72 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+// Outputs feed the next round. All levels must produce the same checksums.
+func integrate(value, scale, bias int64) int64 {
+	for i in int64(0)..256 {
+		factor := scale.wrap_mul(31).wrap_add(bias)
+		value = value.wrap_mul(factor).wrap_add(i)
+	}
+	return value
+}
+
+func rounds(value, scale int64) int64 {
+	for i in int64(0)..6 {
+		value = value.wrap_mul(scale).wrap_add(i)
+	}
+	return value
+}
+
+func update(@borrow_mut values uint32[2048], delta uint32) {
+	for @borrow_mut item in values {
+		item = item.wrap_add(delta)
+	}
+}
+
+func transform(@borrow_mut values uint32[2048], key uint32) {
+	for @borrow_mut item in values {
+		item = item ^ key
+	}
+	for @borrow_mut item in values {
+		item = item.wrap_sub(key)
+	}
+}
+
+func checksum(values uint32[2048]) int64 {
+	var total int64
+	for item in values {
+		total = total.wrap_add(int64(item))
+	}
+	return total
+}
+
+@bench
+func loops(@borrow_mut b testing.B) Result {
+	var sum int64 = 23
+	b.start()?
+	for seed in int64(0)..8192 {
+		sum = integrate(sum, seed, 7)
+	}
+	b.report("optimizer", 2097152, sum, "invariant")?
+
+	b.start()?
+	for seed in int64(0)..262144 {
+		sum = rounds(sum, seed)
+	}
+	b.report("optimizer", 1572864, sum, "small")?
+
+	var values uint32[2048]
+	b.start()?
+	for i in uint32(0)..1024 {
+		update(values, i)
+	}
+	b.report("optimizer", 2097152, checksum(values), "array")?
+
+	b.start()?
+	for i in uint32(0)..1024 {
+		transform(values, i)
+	}
+	b.report("optimizer", 2097152, checksum(values), "adjacent")?
+}
