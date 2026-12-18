@@ -34,6 +34,23 @@ func transform(@borrow_mut values uint32[2048], key uint32) {
 	}
 }
 
+func update_slice(@borrow_mut values uint32[], delta uint32) {
+	for @borrow_mut item in values {
+		item = item.wrap_add(delta)
+	}
+}
+
+struct Color {
+	var red, green, blue, alpha uint32
+}
+
+func shade(@borrow_mut color Color, delta uint32) {
+	color.red = color.red.wrap_add(delta)
+	color.green = color.green.wrap_add(delta)
+	color.blue = color.blue.wrap_add(delta)
+	color.alpha = color.alpha.wrap_add(delta)
+}
+
 func checksum(values uint32[2048]) int64 {
 	var total int64
 	for item in values {
@@ -69,4 +86,23 @@ func loops(@borrow_mut b testing.B) Result {
 		transform(values, i)
 	}
 	b.report("optimizer", 2097152, checksum(values), "adjacent")?
+
+	var odd uint32[2047]
+	b.start()?
+	for i in uint32(0)..1024 {
+		update_slice(odd.view_mut(), i)
+	}
+	var count int64
+	for value in odd {
+		count = count.wrap_add(int64(value))
+	}
+	b.report("optimizer", 2096128, count, "slice")?
+
+	color := Color{red: 255, green: 32, blue: 47, alpha: 200}
+	b.start()?
+	for i in uint32(0)..1048576 {
+		shade(color, i)
+	}
+	channels := int64(color.red) + int64(color.green) + int64(color.blue) + int64(color.alpha)
+	b.report("optimizer", 4194304, channels, "channels")?
 }

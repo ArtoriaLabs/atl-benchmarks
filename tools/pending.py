@@ -89,7 +89,9 @@ def measure(args, work):
                     if attempt:
                         key = f"{case}.{count}.{name}"
                         rows[key + ".wall_ms"].append(wall)
-                        rows[key + ".lower_ms"].append(phase_times(log)["analyze + lower"] / 1000)
+                        phases = phase_times(log)
+                        rows[key + ".resolve_ms"].append(phases["resolve"] / 1000)
+                        rows[key + ".lower_ms"].append(phases["analyze + lower"] / 1000)
     save(args.out, rows, args.samples)
 
 
