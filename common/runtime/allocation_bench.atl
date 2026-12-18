@@ -1,6 +1,9 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+#ifdef ARENA
+from std.memory.arena import Arena
+#endif
 import std.testing
 
 // Build once normally and once with -D ARENA. Both runs initialize the same

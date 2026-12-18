@@ -1,6 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+import std.thread
 from std.errors import CommonError
 import std.testing
 from std.collections.safe import ExpiringMap, SafeMap
@@ -45,14 +46,13 @@ func populate(map SafeMap<int32, int32>) Result<int64> {
 }
 
 func contenders() Result<int64> {
-	scoped map := SafeMap<int32, int32>.new(int64(keys))?
-	first := Thread.start(populate, map)?
-	@on_error defer first.join_discard()
-	second := Thread.start(populate, map)?
-	@on_error defer second.join_discard()
+	pending map := SafeMap<int32, int32>.new(int64(keys))?
+	pending first := thread.start(populate, map)?
+	pending second := thread.start(populate, map)?
 	won := populate(map)?
-	won = won.wrap_add(first.join()?)
-	won = won.wrap_add(second.join()?)
+	won = won.wrap_add(thread.join(move(first))?)
+	won = won.wrap_add(thread.join(move(second))?)
+	map.destroy()
 	return won
 }
 
@@ -102,10 +102,8 @@ func read_all(map SafeMap<int32, int32>) Result<int64> {
 // Each participant traverses the same populated table. A writer changes
 // only the generation bit, so the sum is independent of the interleaving.
 func access_batch(map SafeMap<int32, int32>, writing bool, generation int32) Result<int64> {
-	first := Thread.start(read_all, map)?
-	@on_error defer first.join_discard()
-	second := Thread.start(read_all, map)?
-	@on_error defer second.join_discard()
+	pending first := thread.start(read_all, map)?
+	pending second := thread.start(read_all, map)?
 	var sum int64
 	if writing {
 		for key in 0..keys {
@@ -114,7 +112,7 @@ func access_batch(map SafeMap<int32, int32>, writing bool, generation int32) Res
 	} else {
 		sum = read_all(map)?
 	}
-	return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+	return sum.wrap_add(thread.join(move(first))?).wrap_add(thread.join(move(second))?)
 }
 
 func shared_access(@borrow_mut b testing.B, writing bool) Result {
@@ -147,12 +145,10 @@ func sum_snapshot(map SafeMap<int32, int32>) Result<int64> {
 }
 
 func snapshot_batch(map SafeMap<int32, int32>) Result<int64> {
-	first := Thread.start(sum_snapshot, map)?
-	@on_error defer first.join_discard()
-	second := Thread.start(sum_snapshot, map)?
-	@on_error defer second.join_discard()
+	pending first := thread.start(sum_snapshot, map)?
+	pending second := thread.start(sum_snapshot, map)?
 	sum := sum_snapshot(map)?
-	return sum.wrap_add(first.join()?).wrap_add(second.join()?)
+	return sum.wrap_add(thread.join(move(first))?).wrap_add(thread.join(move(second))?)
 }
 
 @bench
