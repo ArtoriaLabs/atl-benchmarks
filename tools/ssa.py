@@ -17,6 +17,7 @@ def fan_in(count):
     yield """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+@pure
 func classify(x int64) int64 {
 	var value int64
 	for {
@@ -33,6 +34,7 @@ func classify(x int64) int64 {
 	return value
 }
 
+@pure
 func main() int32 {
 	return classify(3) == 37 ? 0 : 1
 }
@@ -48,6 +50,7 @@ def program(case, count):
 
 from std.errors import CommonError
 
+@pure
 func read(seed int64) Result<int64> {
 	if seed < 0 {
 		return_err CommonError.InvalidValue
@@ -55,6 +58,7 @@ func read(seed int64) Result<int64> {
 	return seed.wrap_mul(31)
 }
 
+@pure
 func decode(seed int64) Result<int64> {
 	var total int64
 """
@@ -79,6 +83,7 @@ func decode(seed int64) Result<int64> {
     yield """	return total
 }
 
+@pure
 func main() int32 {
 	switch decode(7) {
 		case .Success(value):

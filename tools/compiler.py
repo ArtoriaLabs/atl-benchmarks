@@ -10,6 +10,7 @@ from pathlib import Path
 
 from allocations import compiler_totals
 from macros import compare_macros
+from incremental import compare_edits
 from comparisons import Comparisons
 from measure import EXE, ROOT, absolute, check_program, ordered, phase_times, positive, run
 from target import Target, target_option
@@ -26,7 +27,7 @@ def generate(work, language, files, functions):
     source = ROOT / "targeted" / "compiler" / language / ("step.atl" if atl else "helpers_step.go")
     # Repeat the function without the file header or package declaration.
     text = source.read_text()
-    step = text[text.index("func mix("):].strip()
+    step = text[text.index("@pure" if atl else "func mix("):].strip()
     prefix = "" if atl else "package main\n\n"
     indent = "\t" if atl else "    "
     body = ""
@@ -39,6 +40,8 @@ def generate(work, language, files, functions):
         for i in range(n * functions, (n + 1) * functions):
             chunk += step.replace("mix(", f"mix{i}(").replace("12345", str(i * 997 + 1)) + "\n\n"
             calls += f"{indent}x = mix{i}(x)\n"
+        if atl:
+            chunk += "@pure\n"
         chunk += f"func group{n}(x uint64) uint64 {{\n{calls}{indent}return x\n}}\n"
         (folder / f"unit{n}.{language}").write_text(chunk)
     steps = "".join(f"{indent}x = group{n}(x)\n" for n in range(files))
@@ -157,7 +160,9 @@ def main():
     parser.add_argument("--files", type=positive, default=32)
     parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
-    parser.add_argument("--only", choices=["self", "project", "macros"])
+    parser.add_argument("--only", choices=["self", "project", "macros", "incremental"])
+    parser.add_argument("--level", choices=["debug", "O1", "O2", "O3"], default="O1",
+                        help="build mode for --only incremental")
     parser.add_argument("--out", type=Path, required=True)
     target_option(parser)
     args = parser.parse_args()
@@ -170,7 +175,10 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         work = Path(scratch)
-        if args.only == "macros":
+        if args.only == "incremental":
+            main = generate(work, "atl", args.files, args.functions)
+            compare_edits(args, work, rows, main)
+        elif args.only == "macros":
             main = generate(work, "atl", args.files, args.functions)
             compare_macros(args, work, rows, main.replace("SEED", "2026"))
         else:

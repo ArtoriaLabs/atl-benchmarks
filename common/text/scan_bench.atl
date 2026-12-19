@@ -1,0 +1,55 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+@pure
+func locate(data byte[], target byte) int64 {
+	for index, value in data {
+		if value == target {
+			return index
+		}
+	}
+	return -1
+}
+
+// Vary the starting alignment. Half the calls miss and half find a byte
+// near the end. Both the user loop and the string method see the same slices.
+func run(@borrow_mut b testing.B, size int64, text bool) Result {
+	length := checked(size + 16)?
+	scoped data := bytes.new(length)?
+	data.resize(length)?
+	data.set(checked(size - 1)?, 0xfe)?
+	var sum int64
+	for b.loop() {
+		for shift in int64(0)..16 {
+			target := byte.wrap(int64(0xfe) + (shift & 1))
+			view := data.slice(shift, unchecked(size + shift))?
+			if text {
+				at := view.text().index_byte(target) ?? -1
+				sum = unchecked(sum + at)
+			} else {
+				at := locate(view, target)
+				sum = unchecked(sum + at)
+			}
+		}
+	}
+	iterations := b.iterations()
+	assert(sum == unchecked(iterations * (int64(8) * size - 72)))?
+	b.report(text ? "string" : (size == 17 ? "short" : "slice"), iterations.try_mul(16)?, sum)?
+}
+
+@bench
+func string_long(@borrow_mut b testing.B) Result {
+	run(b, 4096, true)?
+}
+
+@bench
+func slice_long(@borrow_mut b testing.B) Result {
+	run(b, 4096, false)?
+}
+
+@bench
+func slice_short(@borrow_mut b testing.B) Result {
+	run(b, 17, false)?
+}

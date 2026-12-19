@@ -14,7 +14,7 @@ const (
 // Comment padding varies file size independently of declaration count.
 func leaf(path Path, id int64, padding string) Result {
 	length := lengths[id % lengths.len]?
-	scoped code := f"func value() int64 {{\n    return {id}\n}}\n//"?
+	scoped code := f"@pure\nfunc value() int64 {{\n    return {id}\n}}\n//"?
 	fill := padding.prefix(length.wrap_sub(code.len))
 	return path.write_text(f"{code}{fill}"?)
 }
@@ -33,7 +33,7 @@ func group(root Path, index int64, padding string) Result<int64> {
 		imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
 		body.extend(f"    total = total.wrap_add(v{j}())\n"?)?
 	}
-	(checked(path / "group.atl")?).write_text(f"{imports.text()}\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
+	(checked(path / "group.atl")?).write_text(f"{imports.text()}\n@pure\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
 	return sum
 }
 
@@ -66,6 +66,6 @@ func run() Result<void, Error> {
 		imports.extend(f"from sample.g{i}.group import value as g{i}\n"?)?
 		body.extend(f"    total = total.wrap_add(g{i}())\n"?)?
 	}
-	(checked(root / "main.atl")?).write_text(f"{imports.text()}\nfunc main() int32 {{\n    var total int64\n{body.text()}    return total == {expected} ? 0 : 1\n}}\n"?)?
+	(checked(root / "main.atl")?).write_text(f"{imports.text()}\n@pure\nfunc main() int32 {{\n    var total int64\n{body.text()}    return total == {expected} ? 0 : 1\n}}\n"?)?
 	println(groups * (width + 1) + 1, "sources in", root)
 }
