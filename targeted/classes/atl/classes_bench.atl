@@ -17,6 +17,7 @@ class Node: Transform {
 	@readonly var id int64
 	var state int64
 
+	@no_heap
 	func new(id int64) {
 		this.id = id
 	}

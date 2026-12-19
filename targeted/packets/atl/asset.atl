@@ -30,7 +30,7 @@ func decode<T>(data string) Result<@owned T> {
 	return meta.create<T, field>(data, read)
 }
 
-@private
+@private @no_heap
 func check_list(info meta.FieldType) Result {
 	if item := info.element() {
 		if item.kind() == meta.Kind.signed && item.size() == 4 {

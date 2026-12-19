@@ -77,7 +77,7 @@ func contended(@borrow_mut b testing.B) Result {
 	}
 }
 
-@bench
+@bench @no_heap
 func clock(@borrow_mut b testing.B) Result {
 	for b.loop() {
 		start := Instant.now()

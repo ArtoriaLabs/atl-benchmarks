@@ -54,7 +54,7 @@ struct Packet {
 	@asset.field
 	var values List<int32>
 
-	@readonly
+	@pure
 	func checksum() int64 {
 		return this.id.wrap_add(this.name.len).wrap_add(int64(this.point.y)).wrap_add(this.values.len)
 	}

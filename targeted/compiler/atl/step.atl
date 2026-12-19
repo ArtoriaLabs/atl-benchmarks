@@ -1,6 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+@pure
 func mix(input uint64) uint64 {
 	x := input ^ 12345
 	if (x & 1) != 0 {

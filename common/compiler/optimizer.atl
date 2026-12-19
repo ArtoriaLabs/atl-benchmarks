@@ -4,6 +4,7 @@
 import std.testing
 
 // Outputs feed the next round. All levels must produce the same checksums.
+@pure
 func integrate(value, scale, bias int64) int64 {
 	for i in int64(0)..256 {
 		factor := scale.wrap_mul(31).wrap_add(bias)
@@ -12,6 +13,7 @@ func integrate(value, scale, bias int64) int64 {
 	return value
 }
 
+@pure
 func rounds(value, scale int64) int64 {
 	for i in int64(0)..6 {
 		value = value.wrap_mul(scale).wrap_add(i)
@@ -19,12 +21,14 @@ func rounds(value, scale int64) int64 {
 	return value
 }
 
+@no_heap
 func update(@borrow_mut values uint32[2048], delta uint32) {
 	for @borrow_mut item in values {
 		item = item.wrap_add(delta)
 	}
 }
 
+@no_heap
 func transform(@borrow_mut values uint32[2048], key uint32) {
 	for @borrow_mut item in values {
 		item = item ^ key
@@ -34,6 +38,7 @@ func transform(@borrow_mut values uint32[2048], key uint32) {
 	}
 }
 
+@no_heap
 func update_slice(@borrow_mut values uint32[], delta uint32) {
 	for @borrow_mut item in values {
 		item = item.wrap_add(delta)
@@ -44,6 +49,7 @@ struct Color {
 	var red, green, blue, alpha uint32
 }
 
+@no_heap
 func shade(@borrow_mut color Color, delta uint32) {
 	color.red = color.red.wrap_add(delta)
 	color.green = color.green.wrap_add(delta)
@@ -51,6 +57,7 @@ func shade(@borrow_mut color Color, delta uint32) {
 	color.alpha = color.alpha.wrap_add(delta)
 }
 
+@pure
 func checksum(values uint32[2048]) int64 {
 	var total int64
 	for item in values {
@@ -110,18 +117,21 @@ func loops(@borrow_mut b testing.B) Result {
 // The matrix covers scalar reuse, loop motion, fixed arrays and tails.
 // The integer checksum reads the floating-point bit patterns so that a
 // reordered expression or a skipped final element changes the result.
+@no_heap
 func amplify(@borrow_mut values float32[2048], factor float32) {
 	for @borrow_mut item in values {
 		item = item * factor
 	}
 }
 
+@no_heap
 func integrate_step(@borrow_mut positions float32[2048], velocity float32[2048], dt float32) Result {
 	for i in int64(0)..2048 {
 		positions[i]? = positions[i]? + velocity[i]? * dt
 	}
 }
 
+@pure
 func float_checksum(values float32[2048]) int64 {
 	var total int64
 	for value in values {
@@ -130,6 +140,7 @@ func float_checksum(values float32[2048]) int64 {
 	return total
 }
 
+@pure
 func accumulate(values uint32[2048], seed uint32) uint32 {
 	for item in values {
 		seed = seed.wrap_add(item)
@@ -137,12 +148,14 @@ func accumulate(values uint32[2048], seed uint32) uint32 {
 	return seed
 }
 
+@no_heap
 func tint(@borrow_mut values byte[2048], mask byte) {
 	for @borrow_mut value in values {
 		value = value ^ mask
 	}
 }
 
+@pure
 func dot(@borrow left, right float32[2048], seed float32) Result<float32> {
 	for i in int64(0)..2048 {
 		seed = seed + left[i]? * right[i]?
@@ -150,6 +163,7 @@ func dot(@borrow left, right float32[2048], seed float32) Result<float32> {
 	return seed
 }
 
+@pure
 func strides(seed uint64, limit int64) uint64 {
 	var index int64 = 3
 	for index < limit {
@@ -159,6 +173,7 @@ func strides(seed uint64, limit int64) uint64 {
 	return seed
 }
 
+@pure
 func countdown(seed uint64) uint64 {
 	var index int64 = 256
 	for index > 0 {
@@ -168,6 +183,7 @@ func countdown(seed uint64) uint64 {
 	return seed
 }
 
+@pure
 func multiply_invariant(seed, a, b uint64) uint64 {
 	for i in uint64(0)..4 {
 		factor := a.wrap_mul(b)
@@ -232,6 +248,7 @@ func vectors(@borrow_mut b testing.B) Result {
 	b.report("optimizer", 2097152, int64.wrap(n), "composition")?
 }
 
+@pure
 func from_limit(seed uint64, start int64) uint64 {
 	for start > 0 {
 		seed = seed.wrap_add(uint64.wrap(start)).wrap_mul(37)
@@ -240,6 +257,7 @@ func from_limit(seed uint64, start int64) uint64 {
 	return seed
 }
 
+@pure
 func odd_indices(seed uint64, end uint64) uint64 {
 	for i in uint64(0)..end {
 		if (i & 1) == 0 {
@@ -283,6 +301,7 @@ struct Coordinate {
 	var x, y, z, w float32
 }
 
+@no_heap
 func move_point(@borrow_mut point Coordinate, @borrow velocity Coordinate, dt float32) {
 	point.x = point.x + velocity.x * dt
 	point.y = point.y + velocity.y * dt
@@ -302,12 +321,14 @@ func coordinates(@borrow_mut b testing.B) Result {
 	b.report("optimizer", 1048576, sum, "coordinate")?
 }
 
+@no_heap
 func multiply_array(@borrow_mut values uint32[2048], factor uint32) {
 	for @borrow_mut value in values {
 		value = value.wrap_mul(factor)
 	}
 }
 
+@no_heap
 func multiply_pixels(@borrow_mut pixels byte[2048], factor byte) {
 	for @borrow_mut channel in pixels {
 		channel = channel.wrap_mul(factor)
@@ -339,6 +360,7 @@ func products(@borrow_mut b testing.B) Result {
 	b.report("optimizer", 2086912, total, "mul8")?
 }
 
+@pure
 func mix_word(value, salt uint64, dense bool) uint64 {
 	for i in uint64(0)..6 {
 		if dense {
@@ -360,4 +382,45 @@ func constant_modes(@borrow_mut b testing.B) Result {
 		word = mix_word(word, i, false)
 	}
 	b.report("optimizer", 786432, int64.wrap(word), "mode")?
+}
+
+struct Point2 {
+	var x, y float32
+}
+
+@no_heap
+func translate(@borrow_mut point Point2, @borrow delta Point2) {
+	point.x = point.x + delta.x
+	point.y = point.y + delta.y
+}
+
+@pure
+func step_counters(n int64, x, y, z, w, delta uint32) uint32 {
+	for i in int64(0)..n {
+		x = unchecked(x + delta)
+		y = unchecked(y + 7)
+		z = unchecked(z + 19)
+		w = unchecked(w + 129)
+	}
+	return x ^ (y >> 2) ^ (z << 5) ^ (w >> 7)
+}
+
+@bench
+func small_groups(@borrow_mut b testing.B) Result {
+	point := Point2{x: 2.25, y: 7.75}
+	speed := Point2{x: 1.25, y: -0.5}
+	b.start()?
+	for i in int64(0)..1048576 {
+		translate(point, speed)
+	}
+	b.report("optimizer", 1048576, int64(point.x.bits()) + int64(point.y.bits()), "point2")?
+
+	// Count calls. A closed form can remove all four update chains.
+	var state uint32 = 0xabcdef78
+	b.start()?
+	for i in int64(0)..16384 {
+		n := unchecked((i & 31) + 242)
+		state = step_counters(n, state, state >> 3, state ^ 0xcccccccc, state << 1, uint32.wrap(i))
+	}
+	b.report("optimizer", 16384, int64(state), "counters4")?
 }

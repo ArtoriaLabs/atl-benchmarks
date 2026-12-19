@@ -13,7 +13,7 @@ const (
 	repetitions int64 = 20000
 )
 
-#ifndef WINDOWS
+#ifndef OS_WINDOWS
 @no_heap
 #endif
 func scan(input string, start int64, blake bool) Result<uint64> {
