@@ -106,3 +106,235 @@ func loops(@borrow_mut b testing.B) Result {
 	channels := int64(color.red) + int64(color.green) + int64(color.blue) + int64(color.alpha)
 	b.report("optimizer", 4194304, channels, "channels")?
 }
+
+// The matrix covers scalar reuse, loop motion, fixed arrays and tails.
+// The integer checksum reads the floating-point bit patterns so that a
+// reordered expression or a skipped final element changes the result.
+func amplify(@borrow_mut values float32[2048], factor float32) {
+	for @borrow_mut item in values {
+		item = item * factor
+	}
+}
+
+func integrate_step(@borrow_mut positions float32[2048], velocity float32[2048], dt float32) Result {
+	for i in int64(0)..2048 {
+		positions[i]? = positions[i]? + velocity[i]? * dt
+	}
+}
+
+func float_checksum(values float32[2048]) int64 {
+	var total int64
+	for value in values {
+		total = total.wrap_add(int64(value.bits()))
+	}
+	return total
+}
+
+func accumulate(values uint32[2048], seed uint32) uint32 {
+	for item in values {
+		seed = seed.wrap_add(item)
+	}
+	return seed
+}
+
+func tint(@borrow_mut values byte[2048], mask byte) {
+	for @borrow_mut value in values {
+		value = value ^ mask
+	}
+}
+
+func dot(@borrow left, right float32[2048], seed float32) Result<float32> {
+	for i in int64(0)..2048 {
+		seed = seed + left[i]? * right[i]?
+	}
+	return seed
+}
+
+func strides(seed uint64, limit int64) uint64 {
+	var index int64 = 3
+	for index < limit {
+		seed = (seed ^ uint64.wrap(index)).wrap_mul(131)
+		index = index.wrap_add(3)
+	}
+	return seed
+}
+
+func countdown(seed uint64) uint64 {
+	var index int64 = 256
+	for index > 0 {
+		seed = seed.wrap_add(uint64.wrap(index)).wrap_mul(37)
+		index = index.wrap_sub(1)
+	}
+	return seed
+}
+
+func multiply_invariant(seed, a, b uint64) uint64 {
+	for i in uint64(0)..4 {
+		factor := a.wrap_mul(b)
+		seed = seed.wrap_add(factor.wrap_add(i))
+	}
+	return seed
+}
+
+@bench
+func vectors(@borrow_mut b testing.B) Result {
+	var position, velocity float32[2048]
+	var counts uint32[2048]
+	var pixels byte[2048]
+	for i in int64(0)..2048 {
+		position[i]? = float32(i.wrap_add(3))
+		velocity[i]? = float32(i & 15)
+		counts[i]? = uint32.wrap(i).wrap_mul(2654435761)
+		pixels[i]? = byte.wrap(i)
+	}
+	b.start()?
+	for i in int64(0)..1024 {
+		amplify(position, 1.000030517578125)
+	}
+	b.report("optimizer", 2097152, float_checksum(position), "scale")?
+
+	b.start()?
+	for i in int64(0)..1024 {
+		integrate_step(position, velocity, 0.0625)?
+	}
+	b.report("optimizer", 2097152, float_checksum(position), "motion")?
+
+	var fingerprint uint64
+	b.start()?
+	for i in int64(0)..1024 {
+		value := dot(position, velocity, float32(i))?
+		fingerprint = fingerprint.wrap_mul(31).wrap_add(uint64(value.bits()))
+	}
+	b.report("optimizer", 2097152, int64.wrap(fingerprint), "dot")?
+
+	var sum uint32
+	b.start()?
+	for i in int64(0)..1024 {
+		sum = accumulate(counts, sum)
+	}
+	b.report("optimizer", 2097152, int64(sum), "reduce")?
+
+	b.start()?
+	for i in int64(0)..1023 {
+		tint(pixels, byte.wrap(i))
+	}
+	var code int64
+	for pixel in pixels {
+		code = code.wrap_mul(31).wrap_add(int64(pixel))
+	}
+	b.report("optimizer", 2095104, code, "bytes")?
+
+	var n uint64 = 5
+	b.start()?
+	for i in uint64(0)..524288 {
+		n = multiply_invariant(n, i, n)
+	}
+	b.report("optimizer", 2097152, int64.wrap(n), "composition")?
+}
+
+func from_limit(seed uint64, start int64) uint64 {
+	for start > 0 {
+		seed = seed.wrap_add(uint64.wrap(start)).wrap_mul(37)
+		start = start.wrap_sub(1)
+	}
+	return seed
+}
+
+func odd_indices(seed uint64, end uint64) uint64 {
+	for i in uint64(0)..end {
+		if (i & 1) == 0 {
+			continue
+		}
+		seed = seed.wrap_add(i).wrap_mul(37)
+	}
+	return seed
+}
+
+@bench
+func recurrences(@borrow_mut b testing.B) Result {
+	var checksum uint64 = 23
+	b.start()?
+	for i in int64(0)..8192 {
+		checksum = strides(checksum, 771)
+	}
+	b.report("optimizer", 2097152, int64.wrap(checksum), "stride")?
+	b.start()?
+	// A constant trip count may collapse into a single expression.
+	// Report whole calls, including all 256 source-level updates.
+	for i in int64(0)..65536 {
+		checksum = countdown(checksum)
+	}
+	b.report("optimizer", 65536, int64.wrap(checksum), "fixed")?
+
+	b.start()?
+	for i in int64(0)..8192 {
+		checksum = from_limit(checksum, (i & 15).wrap_add(249))
+	}
+	b.report("optimizer", 2101248, int64.wrap(checksum), "variable")?
+
+	b.start()?
+	for i in int64(0)..8192 {
+		checksum = odd_indices(checksum, 256)
+	}
+	b.report("optimizer", 2097152, int64.wrap(checksum), "conditional")?
+}
+
+struct Coordinate {
+	var x, y, z, w float32
+}
+
+func move_point(@borrow_mut point Coordinate, @borrow velocity Coordinate, dt float32) {
+	point.x = point.x + velocity.x * dt
+	point.y = point.y + velocity.y * dt
+	point.z = point.z + velocity.z * dt
+	point.w = point.w + velocity.w * dt
+}
+
+@bench
+func coordinates(@borrow_mut b testing.B) Result {
+	point := Coordinate{x: 1.5, y: 15.75, z: -6.5, w: 27.0}
+	velocity := Coordinate{x: 0.5, y: -2.0, z: 4.0, w: -0.125}
+	b.start()?
+	for i in int64(0)..1048576 {
+		move_point(point, velocity, 0.5)
+	}
+	sum := int64(point.x.bits()) + int64(point.y.bits()) + int64(point.z.bits()) + int64(point.w.bits())
+	b.report("optimizer", 1048576, sum, "coordinate")?
+}
+
+func multiply_array(@borrow_mut values uint32[2048], factor uint32) {
+	for @borrow_mut value in values {
+		value = value.wrap_mul(factor)
+	}
+}
+
+func multiply_pixels(@borrow_mut pixels byte[2048], factor byte) {
+	for @borrow_mut channel in pixels {
+		channel = channel.wrap_mul(factor)
+	}
+}
+
+@bench
+func products(@borrow_mut b testing.B) Result {
+	var words uint32[2048]
+	var pixels byte[2048]
+	for i in int64(0)..2048 {
+		words[i]? = uint32.wrap(i).wrap_mul(0x7fb5d329).wrap_sub(11)
+		pixels[i]? = byte.wrap(i.wrap_mul(53).wrap_add(41))
+	}
+	b.start()?
+	for i in uint32(0)..1024 {
+		multiply_array(words, i.wrap_mul(37) | 1)
+	}
+	b.report("optimizer", 2097152, checksum(words), "mul32")?
+
+	b.start()?
+	for i in int64(0)..1019 {
+		multiply_pixels(pixels, byte.wrap(i.wrap_mul(17)) | 1)
+	}
+	var total int64
+	for pixel in pixels {
+		total = total.wrap_mul(31).wrap_add(int64(pixel))
+	}
+	b.report("optimizer", 2086912, total, "mul8")?
+}
