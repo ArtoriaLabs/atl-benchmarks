@@ -338,3 +338,26 @@ func products(@borrow_mut b testing.B) Result {
 	}
 	b.report("optimizer", 2086912, total, "mul8")?
 }
+
+func mix_word(value, salt uint64, dense bool) uint64 {
+	for i in uint64(0)..6 {
+		if dense {
+			value = unchecked(value * 31 + salt)
+		} else {
+			value = value ^ unchecked(salt + i)
+		}
+	}
+	return value
+}
+
+@bench
+func constant_modes(@borrow_mut b testing.B) Result {
+	var word uint64 = 23
+	b.start()?
+	for i in uint64(0)..262144 {
+		word = mix_word(word, i, true)
+		word = mix_word(word, unchecked(i + 1), true)
+		word = mix_word(word, i, false)
+	}
+	b.report("optimizer", 786432, int64.wrap(word), "mode")?
+}
