@@ -66,7 +66,7 @@ func measure(@borrow_mut b testing.B, mask int64, name string) Result {
 	assert(rejected == count.wrap_mul(count.wrap_add(1)).wrap_mul(stride) / 2)?
 #ifdef HEAP_STATS
 	sample := b.result()?
-	assert(!sample.requests && !sample.bytes)?
+	assert(!sample.requests && !sample.allocated_bytes)?
 #endif
 }
 

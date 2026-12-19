@@ -252,31 +252,31 @@ func odd_indices(seed uint64, end uint64) uint64 {
 
 @bench
 func recurrences(@borrow_mut b testing.B) Result {
-	var checksum uint64 = 23
+	var state uint64 = 23
 	b.start()?
 	for i in int64(0)..8192 {
-		checksum = strides(checksum, 771)
+		state = strides(state, 771)
 	}
-	b.report("optimizer", 2097152, int64.wrap(checksum), "stride")?
+	b.report("optimizer", 2097152, int64.wrap(state), "stride")?
 	b.start()?
 	// A constant trip count may collapse into a single expression.
 	// Report whole calls, including all 256 source-level updates.
 	for i in int64(0)..65536 {
-		checksum = countdown(checksum)
+		state = countdown(state)
 	}
-	b.report("optimizer", 65536, int64.wrap(checksum), "fixed")?
+	b.report("optimizer", 65536, int64.wrap(state), "fixed")?
 
 	b.start()?
 	for i in int64(0)..8192 {
-		checksum = from_limit(checksum, (i & 15).wrap_add(249))
+		state = from_limit(state, (i & 15).wrap_add(249))
 	}
-	b.report("optimizer", 2101248, int64.wrap(checksum), "variable")?
+	b.report("optimizer", 2101248, int64.wrap(state), "variable")?
 
 	b.start()?
 	for i in int64(0)..8192 {
-		checksum = odd_indices(checksum, 256)
+		state = odd_indices(state, 256)
 	}
-	b.report("optimizer", 2097152, int64.wrap(checksum), "conditional")?
+	b.report("optimizer", 2097152, int64.wrap(state), "conditional")?
 }
 
 struct Coordinate {

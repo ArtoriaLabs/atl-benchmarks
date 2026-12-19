@@ -36,8 +36,8 @@ func check_all() Result<int64, Error> {
 			size := int64(data[pos]?)
 			start := pos.wrap_add(1)
 			pos = start.wrap_add(size)
-			bytes := data.slice(start, pos)?
-			scoped record := pb.decode_dynamic(entry.record, bytes)?
+			payload := data.slice(start, pos)?
+			scoped record := pb.decode_dynamic(entry.record, payload)?
 			view := attributes.project<pb.protobuf_field>(record.view())?
 			var found bool
 			for field in view.fields() {
@@ -49,7 +49,7 @@ func check_all() Result<int64, Error> {
 			}
 			assert(found)?
 			scoped encoded := pb.encode_dynamic(record)?
-			assert(encoded == (pass == 0 ? bytes : ""))?
+			assert(encoded == (pass == 0 ? payload : ""))?
 		}
 	}
 	assert(pos == data.len)?

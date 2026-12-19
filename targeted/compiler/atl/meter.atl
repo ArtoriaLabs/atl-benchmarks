@@ -11,6 +11,6 @@ func main() int32 {
 	sample.start()
 	status := compile()
 	sample.stop()
-	println(sample.requests, sample.bytes)
+	println(sample.requests, sample.allocated_bytes)
 	return status
 }

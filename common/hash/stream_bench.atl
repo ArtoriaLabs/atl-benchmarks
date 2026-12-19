@@ -45,11 +45,11 @@ func stream(@borrow_mut b testing.B) Result {
 			largest = size
 		}
 	}
-	bytes := total.try_mul(repetitions)?
+	pass_size := total.try_mul(repetitions)?
 	records := repetitions.try_mul(lengths.len)?
 	scoped input := pattern(window.try_add(largest)?)?
 	for pass in int64(0)..5 {
-		offset := pass.try_mul(bytes)?
+		offset := pass.try_mul(pass_size)?
 		scoped variant := f"{pass}"?
 		for order in int64(0)..2 {
 			blake := ((pass + order) & 1) == 0

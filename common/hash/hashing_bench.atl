@@ -22,25 +22,25 @@ func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64
 		for b.loop() {
 #ifdef HEX
 			digest := hash.blake3(input)?
-			byte := digest.get(0) ?? 0
+			first := digest.get(0) ?? 0
 			digest.destroy()
 #else
 			digest := hash.blake3_bytes(input)
-			byte := digest[0]?
+			first := digest[0]?
 #endif
-			checksum = checksum.wrap_add(uint64(byte))
+			checksum = checksum.wrap_add(uint64(first))
 		}
 	} else {
 		for b.loop() {
 #ifdef HEX
 			digest := hash.sha256(input)?
-			byte := digest.get(0) ?? 0
+			first := digest.get(0) ?? 0
 			digest.destroy()
 #else
 			digest := hash.sha256_bytes(input)?
-			byte := digest[0]?
+			first := digest[0]?
 #endif
-			checksum = checksum.wrap_add(uint64(byte))
+			checksum = checksum.wrap_add(uint64(first))
 		}
 	}
 	return checksum
