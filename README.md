@@ -24,7 +24,7 @@ Setup and teardown stay outside `b.loop()`. Use `-time 100ms` or `-n N` to
 control it. For a fixed workload, use `b.start()?` and
 `b.report(name, operations, checksum)?`. Read `b.result()?` after the loop or
 report to assert a limit on total `ns`. With `-mem`, it also exposes `requests`
-and `bytes` under `#ifdef HEAP_STATS`. Use the normal runtime for timings.
+and `bytes` under `#ifdef HEAP_STATS`. Leave default heap counters off for timings.
 `-raw` writes tab-separated name, operations, checksum, elapsed ns and optional
 heap totals. ATL always runs, including a requested baseline.
 
@@ -40,6 +40,39 @@ measurement times. A checksum mismatch fails the run.
 Use `--force` when fresh comparisons are necessary.
 Use `--atl-only` to skip external tools, `--no-rust` to skip Rust where supported, or
 `--cache-dir PATH` to choose a different cache directory.
+
+## Safe byte access
+
+Windows AMD64, median ns/op over nine samples. Run `atl bench -O2 -count 9 -raw`
+with the flags and files below. The scan compares the same ATL loops before
+and after vectorization. The table hash compares its former unchecked reads
+with `get_le` and range proofs. All table checksums matched.
+
+```text
+-time 75ms atl-benchmarks/common/text/scan_bench.atl
+-n 4000 atl-benchmarks/common/hash/table_bench.atl
+```
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| String byte search, 4096 B | 4165 | 285 |
+| Slice loop, 4096 B | 4058 | 275 |
+| Slice loop, 17 B | 12.54 | 4.28 |
+| Table hash, 0–15 B | 5.61 | 5.39 |
+| Table hash, 16–31 B | 7.41 | 7.05 |
+| Table hash, 128–143 B | 21.09 | 19.76 |
+| Table hash, 4096–4111 B | 501 | 488 |
+
+## Integer formatting
+
+Run `atl bench -O2 -count 9 -raw -n 14000 atl-benchmarks/common/numeric/decimal_bench.atl`.
+Windows AMD64, median ns/number over 3,584,000 pseudorandom unsigned integers
+per sample. Both checksums matched with and without quotient reuse.
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Sum base-100 groups | 32.60 | 28.81 |
+| Format into a fixed buffer | 46.33 | 40.38 |
 
 ## Release measurements
 

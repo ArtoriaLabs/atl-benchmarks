@@ -195,7 +195,7 @@ def compile_atl(work, tools, samples, key, rows, target):
                 rows[prefix + "object_bytes"].append(obj.stat().st_size)
     for name, compiler in tools:
         binary = work / (key + "-" + name + EXE)
-        target.run(compiler, "link", work / (name + ".o"), compiler.parent / "runtime.o", binary)
+        target.run(compiler, "link", work / (name + ".o"), binary)
         programs[name] = binary
     return programs
 

@@ -56,6 +56,26 @@ including startup and linking. 16 Windows and five Linux samples.
 | Go debug | 1,163.0 / 301.2 / 182.2 | 1,565.8 / 113.3 / 109.2 | 2,364.5 / 2,382.1 |
 | Rust debug | 783.5 / 106.5 / 100.6 | 811.2 / 41.9 / 42.5 | 461.0 / 5,070.5 |
 
+## Game iteration and the module cache
+
+Windows AMD64, i5-11300H, medians of seven runs after warmup. Each edit changes
+a seed in the application above or the compiler's version output. Every
+build writes a new executable path. Run the edited binary and require
+byte-identical unchanged and empty-cache builds. Compare both compilers
+on one pinned source tree. Arrows show whole-build cache → module cache.
+
+| Workload | Edited ms | Unchanged ms | Empty cache ms |
+| --- | ---: | ---: | ---: |
+| Application `-O1` | 64.4 → 65.9 | 14.5 → 15.0 | 67.5 → 100.8 |
+| Compiler `-O1` | 333.4 → 259.8 | 31.2 → 32.8 | 335.4 → 423.4 |
+| Application `-O2` | 80.6 → 72.4 | 13.9 → 13.4 | 81.3 → 129.2 |
+| Compiler `-O2` | 510.8 → 295.0 | 31.2 → 33.3 | 497.2 → 681.3 |
+
+The `-O2` compiler edit reused 444 parsed files, 2,437 optimized functions
+and 2,424 native bodies. Writing the first cache cost 103 ms. Keep the
+shared cache across game launches. Small `-O1` edits still pay for program
+analysis, so the number of cache hits alone can overstate the benefit.
+
 ## Optimized code
 
 Identical operation counts and checksums required across all five
@@ -132,6 +152,7 @@ for cached external comparisons. For self-build comparisons, pass
 `--fixture <pinned-src> --baseline <older-atl>`.
 
 ```sh
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only project --atl-only --samples 16 --out .local-build/perf/project.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only macros --atl-only --samples 7 --out .local-build/perf/macros.json

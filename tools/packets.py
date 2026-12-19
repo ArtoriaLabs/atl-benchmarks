@@ -224,7 +224,7 @@ def asset(args, work, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", type=absolute, required=True)
-    parser.add_argument("--baseline", type=absolute, help="previous compiler and runtime for the same inputs")
+    parser.add_argument("--baseline", type=absolute, help="previous compiler and SDK for the same inputs")
     parser.add_argument("--src", type=absolute, default=ROOT.parent / "src")
     parser.add_argument("--out", type=absolute, required=True)
     parser.add_argument("--records", type=positive, default=5500)
