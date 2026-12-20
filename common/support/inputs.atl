@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // Approximate the distribution of ATL source sizes, in bytes.
-const lengths = int64[10]{523, 971, 1553, 1987, 2466, 3048, 3726, 4369, 5234, 7595}
+const lengths = usize[10]{523, 971, 1553, 1987, 2466, 3048, 3726, 4369, 5234, 7595}
 
-func pattern(size int64) Result<@owned string> {
+func pattern(size usize) Result<@owned string> {
 	pending data := List<uint8>.new(size)?
-	for i in int64(0)..size {
+	for i in 0..size {
 		data.append_reserved(uint8.wrap(i % 251))?
 	}
-	return data.take_string()
+	return move(data).take_string()
 }

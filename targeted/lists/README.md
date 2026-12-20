@@ -27,3 +27,20 @@ or Vec on the ninth element.
 ```sh
 python -B atl-benchmarks/tools/collection.py lists --atl .local-build/toolchain/atl --samples 15 --out .local-build/perf/lists.json
 ```
+
+## Contiguous byte operations
+
+Windows AMD64, 13 paired samples after warmup, median ns per buffer.
+Both ATL builds use the same library and preallocated buffers. The scalar
+control disables recognition of copy and zero loops. Checksums matched
+and all four timed operations allocated zero bytes.
+
+| Operation | 65 B scalar → bulk | 8 KiB scalar → bulk | 1 MiB scalar → bulk |
+| --- | ---: | ---: | ---: |
+| `zip_equal` copy | 85.8 → 6.1 | 10,038 → 74 | 1,266,325 → 47,238 |
+| `List.extend` | 89.6 → 6.4 | 10,506 → 75 | 1,346,200 → 44,163 |
+| Zero loop | 72.0 → 3.2 | 7,821 → 39 | 997,038 → 14,756 |
+| `List.resize` | 65.5 → 6.2 | 6,337 → 41 | 826,850 → 13,769 |
+
+`atl bench -count 13 -raw atl-benchmarks/common/collections/bulk_bench.atl`
+runs the timing pass. Use `-mem` separately for allocations.

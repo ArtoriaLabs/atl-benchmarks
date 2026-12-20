@@ -9,14 +9,14 @@ from bench.common.support.inputs import lengths, pattern
 // with varied offsets in a 64 MiB buffer. The tail lets a record straddle
 // the wrap point without splitting it into two hash calls.
 const (
-	window int64 = 67108864
+	window usize = 67108864
 	repetitions int64 = 20000
 )
 
 #ifndef OS_WINDOWS
 @no_heap
 #endif
-func scan(input string, start int64, blake bool) Result<uint64> {
+func scan(input string, start usize, blake bool) Result<uint64> {
 	var sum uint64
 	pos := start
 	for i in int64(0)..repetitions {
@@ -38,18 +38,18 @@ func scan(input string, start int64, blake bool) Result<uint64> {
 
 @bench
 func stream(@borrow_mut b testing.B) Result {
-	var total, largest int64
+	var total, largest usize
 	for size in lengths {
 		total = total.try_add(size)?
 		if size > largest {
 			largest = size
 		}
 	}
-	pass_size := total.try_mul(repetitions)?
-	records := repetitions.try_mul(lengths.len)?
+	pass_size := total.try_mul(usize(repetitions))?
+	records := repetitions.try_mul(int64(lengths.len))?
 	scoped input := pattern(window.try_add(largest)?)?
 	for pass in int64(0)..5 {
-		offset := pass.try_mul(pass_size)?
+		offset := usize(pass).try_mul(pass_size)?
 		scoped variant := f"{pass}"?
 		for order in int64(0)..2 {
 			blake := ((pass + order) & 1) == 0

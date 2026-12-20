@@ -17,6 +17,7 @@ RUNTIME_CASES = {
     "arena": ("runtime/allocation", ["-D", "ARENA"], []),
     "compute": ("runtime/compute", [], ["-n", "4"]),
     "cleanup": ("runtime/cleanup", [], []),
+    "bulk": ("collections/bulk", [], []),
     "hash": ("hash/hashing", [], ["-time", "50ms"]),
     "hex": ("hash/hashing", ["-D", "HEX"], ["-time", "50ms"]),
     "stream": ("hash/stream", [], []),

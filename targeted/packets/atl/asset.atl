@@ -1,6 +1,7 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+from std.encoding.endian import append_le
 from std.generics import Any, Default
 
 // A small, independently implemented subset of the ordered binary format.
@@ -46,7 +47,7 @@ func check_list(info meta.FieldType) Result {
 func write(view meta.RecordView<field>) Result<@owned string> {
 	pending out := List<uint8>.new(128)?
 	write_record(out, view, 0)?
-	return out.take_string()
+	return move(out).take_string()
 }
 
 @private
@@ -63,7 +64,7 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, dept
 		if info.is_list() {
 			check_list(info)?
 			count := value.count()
-			out.append_le(uint32.try_from(count)?)?
+			append_le(out, uint32.try_from(count)?)?
 			out.extend(value.as_packed_le()?)?
 			continue
 		}
@@ -71,21 +72,21 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, dept
 			case meta.Kind.signed:
 				n := value.as_int64()?
 				if info.size() == 4 {
-					out.append_le(int32.try_from(n)?)?
+					append_le(out, int32.try_from(n)?)?
 				} else {
-					out.append_le(n)?
+					append_le(out, n)?
 				}
 			case meta.Kind.boolean:
 				out.append(value.as_bool()? ? uint8(1) : uint8(0))?
 			case meta.Kind.text:
 				text := value.as_string()?
 				validate(text)?
-				out.append_le(uint32.try_from(text.len)?)?
+				append_le(out, uint32.try_from(text.len)?)?
 				out.extend(text)?
 			case meta.Kind.record:
 				out.append(1)?
 				start := out.len
-				out.append_le(uint32(0))?
+				append_le(out, uint32(0))?
 				child := meta.project<field>(value.as_record()?)?
 				write_record(out, child, depth.wrap_add(1))?
 				out.write_le(start, uint32.try_from(out.len.wrap_sub(start).wrap_sub(4))?)?

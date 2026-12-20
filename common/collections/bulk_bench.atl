@@ -1,0 +1,76 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+@no_heap
+func copy_bytes(@borrow_mut dst byte[], src byte[]) Result {
+	for (@borrow_mut out), value in zip_equal(dst, src)? {
+		out = value
+	}
+}
+
+@no_heap
+func clear_bytes(@borrow_mut dst byte[]) {
+	for @borrow_mut value in dst {
+		value = 0
+	}
+}
+
+// Preallocate and touch both buffers. Change one byte before every
+// transfer and observe it afterwards. Report time per complete buffer.
+func measure(@borrow_mut b testing.B, count usize, rounds int64) Result {
+	scoped label := f"n{count}"?
+	scoped dst := bytes.new(count)?
+	scoped src := bytes.new(count)?
+	src.resize(count)?
+	dst.resize(count)?
+	for i, (@borrow_mut value) in src {
+		value = byte.wrap(i)
+	}
+
+	var sum int64
+	b.start()?
+	for i in int64(0)..rounds {
+		src[0]? = byte.wrap(i)
+		copy_bytes(dst.view_mut(), src)?
+		sum = sum.wrap_add(dst[0]?)
+	}
+	b.report(label, rounds, sum, "copy")?
+
+	sum = 0
+	b.start()?
+	for i in int64(0)..rounds {
+		src[0]? = byte.wrap(i)
+		dst.clear()
+		dst.extend(src)?
+		sum = sum.wrap_add(dst[0]?)
+	}
+	b.report(label, rounds, sum, "extend")?
+
+	sum = 0
+	b.start()?
+	for i in int64(0)..rounds {
+		dst[0]? = byte.wrap(i)
+		clear_bytes(dst.view_mut())
+		sum = sum.wrap_add(dst[0]?)
+	}
+	b.report(label, rounds, sum, "clear")?
+
+	sum = 0
+	b.start()?
+	for i in int64(0)..rounds {
+		dst[0]? = byte.wrap(i)
+		dst.clear()
+		dst.resize(count)?
+		sum = sum.wrap_add(dst[0]?)
+	}
+	b.report(label, rounds, sum, "resize")?
+}
+
+@bench
+func buffers(@borrow_mut b testing.B) Result {
+	measure(b, 65, 65536)?
+	measure(b, 8192, 2048)?
+	measure(b, 1048576, 16)?
+}
