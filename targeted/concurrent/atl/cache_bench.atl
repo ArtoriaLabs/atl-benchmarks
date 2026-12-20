@@ -9,7 +9,7 @@ from std.time import Duration, Instant, minute
 
 const keys int32 = 4096
 
-func cache_batch(capacity int64) Result<int64> {
+func cache_batch(capacity usize) Result<int64> {
 	scoped cache := ExpiringMap<int32, int32>.new(Duration{ns: minute}, capacity: capacity)?
 	for key in 0..keys {
 		cache.set(key, key)?

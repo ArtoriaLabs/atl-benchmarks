@@ -5,7 +5,7 @@ from std.collections.lists.fixed import FixedList
 from std.collections.lists.small import SmallList
 import std.testing
 
-func plain(count, seed, capacity int64) Result<int64> {
+func plain(count, seed int64, capacity usize) Result<int64> {
 	scoped values := List<int64>.new(capacity)?
 	for i in int64(0)..count {
 		values.append(i ^ seed)?
@@ -42,9 +42,9 @@ func fixed(count, seed int64) Result<int64> {
 	return sum
 }
 
-func measure(@borrow_mut b testing.B, count, builds int64) Result {
+func measure(@borrow_mut b testing.B, count uint32, builds int64) Result {
 	scoped label := f"n{count}"?
-	operations := count.wrap_mul(builds)
+	operations := int64(count).wrap_mul(builds)
 	var sum int64
 	b.start()?
 	for round in int64(0)..builds {

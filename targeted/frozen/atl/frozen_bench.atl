@@ -251,7 +251,7 @@ func stream(source string[], weighted bool) Result<List<@owned string>> {
 
 func probe(@borrow_mut b testing.B, label string, source string[], weighted bool) Result {
 	scoped keys := stream(source, weighted)?
-	count := keys.len.wrap_mul(passes)
+	count := int64(keys.len).wrap_mul(passes)
 	var sum int64
 	b.start()?
 	for pass in int64(0)..passes {
@@ -276,7 +276,7 @@ func probe(@borrow_mut b testing.B, label string, source string[], weighted bool
 @bench
 func shared_prefix(@borrow_mut b testing.B) Result {
 	scoped keys := stream(renders.keys(), false)?
-	count := keys.len.wrap_mul(passes)
+	count := int64(keys.len).wrap_mul(passes)
 	var sum int64
 	b.start()?
 	for pass in int64(0)..passes {

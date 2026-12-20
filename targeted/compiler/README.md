@@ -76,6 +76,16 @@ and 2,424 native bodies. Writing the first cache cost 103 ms. Keep the
 shared cache across game launches. Small `-O1` edits still pay for program
 analysis, so the number of cache hits alone can overstate the benefit.
 
+A second comparison uses the same AMD64 host and pins the compiler workload to
+`ddd8db0e`. Medians of 15 runs at `-O1` before and after adding compile-time
+field relations and successful arithmetic bounds. Both versions reused
+460 parsed files and 2,491 native bodies on the compiler edit.
+
+| Workload | Edited ms | Unchanged ms | Empty cache ms |
+| --- | ---: | ---: | ---: |
+| Application | 64.4 → 66.2 | 14.1 → 13.5 | 93.1 → 93.8 |
+| Compiler | 280.3 → 280.8 | 34.6 → 33.2 | 435.6 → 443.1 |
+
 ## Optimized code
 
 Identical operation counts and checksums required across all five
