@@ -75,14 +75,14 @@ func number(view attributes.RecordView<pb.protobuf_field>) Result<uint64> {
 	return 0
 }
 
-func write_twice<T>(@borrow_mut value T) Result {
+func write_twice<T Any>(@borrow_mut value T) Result {
 	first := attributes.view_mut<pb.protobuf_field>(value)
 	set_number(first, 3)?
 	second := attributes.view_mut<pb.protobuf_field>(value)
 	set_number(second, 7)?
 }
 
-func read_twice<T>(@borrow value T) Result<uint64> {
+func read_twice<T Any>(@borrow value T) Result<uint64> {
 	a := number(attributes.view<pb.protobuf_field>(value))?
 	b := number(attributes.view<pb.protobuf_field>(value))?
 	return a.wrap_add(b)
@@ -125,7 +125,7 @@ def typed_calls(count, operation="typed"):
         yield """var calls int64
 
 @inline
-func observed<T>(@borrow value T) Result<@owned string> {
+func observed<T Any>(@borrow value T) Result<@owned string> {
 	calls = calls.wrap_add(1)
 	return pb.encode(value)
 }
@@ -181,6 +181,8 @@ def sizes(log):
 
 def write_entry(folder, count, operation):
     imports = "import std.attributes\n" if operation in ("catalog", "repeated") else ""
+    if operation in ("repeated", "counted"):
+        imports += "from std.generics import Any\n"
     body = CATALOG if operation == "catalog" else "".join(typed_calls(count, operation))
     source = imports + ENTRY + body
     (folder / "main.atl").write_text(HEADER + source)

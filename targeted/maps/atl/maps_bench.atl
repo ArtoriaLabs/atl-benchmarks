@@ -12,8 +12,11 @@ from std.collections.map import Map as Table
 #endif
 from std.collections.string_table import StringTable
 import std.testing
+from std.generics import Hashable, Default
 
-func construct<K>(keys K[], reserve int64) Result<int64> {
+@private type TableKey = Hashable & Default
+
+func construct<K TableKey>(keys K[], reserve int64) Result<int64> {
 	scoped table := Table<K, int64>.new(reserve)?
 	for i, key in keys {
 		table[key]? = i
@@ -21,7 +24,7 @@ func construct<K>(keys K[], reserve int64) Result<int64> {
 	return table.len()
 }
 
-func build<K>(keys K[], repeat, reserve int64) Result<int64> {
+func build<K TableKey>(keys K[], repeat, reserve int64) Result<int64> {
 	var total int64
 	for pass in int64(0)..repeat {
 		total = total.wrap_add(construct<K>(keys, reserve)?)
@@ -31,7 +34,7 @@ func build<K>(keys K[], repeat, reserve int64) Result<int64> {
 
 // Replace the entire key set so tombstones, clusters and rehashes are
 // visible. Reinserting the just-removed key can always reuse its slot.
-func rotate<K>(@borrow_mut table Table<K, int64>, outgoing, incoming K[]) Result<int64> {
+func rotate<K TableKey>(@borrow_mut table Table<K, int64>, outgoing, incoming K[]) Result<int64> {
 	var removed int64
 	for i, key in outgoing {
 		if table.remove(key)? {
@@ -42,7 +45,7 @@ func rotate<K>(@borrow_mut table Table<K, int64>, outgoing, incoming K[]) Result
 	return removed
 }
 
-func probe<K>(@borrow_mut b testing.B, label string, keys, other K[], builds, scans int64) Result {
+func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], builds, scans int64) Result {
 	n := keys.len
 	count := n.wrap_mul(scans)
 	inserts := n.wrap_mul(builds)

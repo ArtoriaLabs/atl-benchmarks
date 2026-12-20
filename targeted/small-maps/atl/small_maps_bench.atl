@@ -12,7 +12,7 @@ from std.collections.map import Map
 #endif
 #endif
 
-func build<const N>(keys int64[], seed int64) Result<int64> {
+func build<const N int64>(keys int64[], seed int64) Result<int64> {
 #ifdef FIXED
 	var table FixedMap<int64, int64, N>
 #else
@@ -28,7 +28,7 @@ func build<const N>(keys int64[], seed int64) Result<int64> {
 	return table.len
 }
 
-func measure<const N>(@borrow_mut b testing.B, n, rounds int64) Result {
+func measure<const N int64>(@borrow_mut b testing.B, n, rounds int64) Result {
 	scoped label := f"n{n}"?
 	var ids int64[N]
 	for i in int64(0)..n {

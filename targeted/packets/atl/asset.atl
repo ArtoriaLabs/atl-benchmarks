@@ -1,6 +1,8 @@
 // Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
+from std.generics import Any, Default
+
 // A small, independently implemented subset of the ordered binary format.
 // No internal packages or unchecked access to the record layout.
 import std.attributes as meta
@@ -21,12 +23,12 @@ struct field {}
 const depth_limit int64 = 96
 
 @inline
-func encode<T>(@borrow value T) Result<@owned string> {
+func encode<T Any>(@borrow value T) Result<@owned string> {
 	return meta.read<field>(value, write)
 }
 
 @inline
-func decode<T>(data string) Result<@owned T> {
+func decode<T Default>(data string) Result<@owned T> {
 	return meta.create<T, field>(data, read)
 }
 
