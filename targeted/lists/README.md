@@ -28,6 +28,22 @@ or Vec on the ninth element.
 python -B atl-benchmarks/tools/collection.py lists --atl .local-build/toolchain/atl --samples 15 --out .local-build/perf/lists.json
 ```
 
+## ATL list iteration
+
+Windows AMD64, `75242f6f` → v0.0.16. Median ns/element over 11 paired
+samples after warmup. Allocation counts and requested bytes were identical
+across the two builds. Reserve allocates the full capacity once. Reuse
+allocates nothing in the measured loop.
+
+| Elements | Grow | Reserve | Reuse | SmallList | FixedList |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 13.07 → 12.91 | 11.59 → 11.65 | 1.74 → 1.90 | 6.55 → 6.53 | 3.91 → 2.96 |
+| 8 | 7.39 → 7.19 | 6.42 → 6.35 | 1.63 → 1.59 | 4.53 → 4.57 | 2.69 → 2.94 |
+| 9 | 13.20 → 13.05 | 5.92 → 5.89 | 1.62 → 1.59 | 9.51 → 9.63 | — |
+| 64 | 6.14 → 6.07 | 2.83 → 2.80 | 2.17 → 2.18 | 5.90 → 5.96 | — |
+| 8,192 | 2.21 → 2.27 | 2.03 → 2.03 | 1.98 → 2.03 | 3.51 → 3.50 | — |
+| 1,048,576 | 6.51 → 6.47 | 3.08 → 3.08 | 2.30 → 2.34 | 7.72 → 7.62 | — |
+
 ## Contiguous byte operations
 
 Windows AMD64, 13 paired samples after warmup, median ns per buffer.

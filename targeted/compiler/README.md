@@ -1,11 +1,20 @@
 # Compiler performance
 
-Post-v0.0.14 development build with affine loop optimization. Native AMD64
-medians on Windows and the Linux VM. Arrows retain the previous ATL
-measurements. The compiler and its source tree have both grown since then.
-Go and Rust rows are historical v0.0.8 comparisons.
+Native AMD64 medians on Windows and the Linux VM. The cross-language tables
+use the post-v0.0.14 ATL build with affine loop optimization and historical
+Go and Rust measurements from v0.0.8.
 
 ## Compiler building itself
+
+Windows AMD64, `75242f6f` → v0.0.16, both compiling the `75242f6f` tree.
+24 paired samples after warmup, alternating which compiler ran first.
+
+| Self-build | Wall ms | Analyze + lower ms | Object bytes |
+| --- | ---: | ---: | ---: |
+| Release | 487.2 → 483.3 | 211.5 → 207.9 | 3,048,722 → 3,045,370 |
+| Debug | 433.1 → 440.2 | 185.5 → 182.8 | 4,067,190 → 4,067,190 |
+
+### Post-v0.0.14 comparison
 
 Uncached source to object including startup and output, 31 samples on
 Windows and 15 on Linux. The allocation pass runs separately. Release
@@ -58,11 +67,29 @@ including startup and linking. 16 Windows and five Linux samples.
 
 ## Game iteration and the module cache
 
-Windows AMD64, i5-11300H, medians of seven runs after warmup. Each edit changes
-a seed in the application above or the compiler's version output. Every
-build writes a new executable path. Run the edited binary and require
-byte-identical unchanged and empty-cache builds. Compare both compilers
-on one pinned source tree. Arrows show whole-build cache → module cache.
+Windows AMD64, i5-11300H. Each edit changes the application seed or the
+compiler's version output. Every build writes a new executable path. Run the
+edited binary and require byte-identical unchanged and empty-cache builds.
+
+`75242f6f` → v0.0.16, pinned `75242f6f` sources, 16 alternating pairs
+after warmup. The first builder after each edit can spend longer reading
+sources, so give each compiler the first turn equally often.
+
+| Workload | Edited ms | Unchanged ms | Empty cache ms |
+| --- | ---: | ---: | ---: |
+| Application `-O1` | 67.1 → 65.8 | 13.6 → 13.6 | 100.9 → 101.1 |
+| Compiler `-O1` | 392.5 → 398.4 | 37.5 → 37.7 | 613.5 → 594.1 |
+| Application `-O2` | 76.9 → 76.0 | 13.7 → 13.8 | 135.8 → 133.1 |
+| Compiler `-O2` | 449.3 → 438.3 | 37.2 → 37.3 | 935.9 → 930.5 |
+
+Both builds reused 2,095 native bodies on the application edit and 2,941
+on the compiler edit. The latter also reused 490 parsed files and, at
+`-O2`, 3,204 optimized functions. Analysis and lowering still took
+247 ms of the v0.0.16 compiler edit at `-O2`.
+
+### Whole-build cache → module cache
+
+Seven samples after warmup on one pinned source tree.
 
 | Workload | Edited ms | Unchanged ms | Empty cache ms |
 | --- | ---: | ---: | ---: |

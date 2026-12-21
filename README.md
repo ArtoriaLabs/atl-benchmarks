@@ -141,6 +141,29 @@ digest. Windows uses BCrypt for SHA-256. Linux uses ATL's scalar implementation.
 | 1,048,576 | 552,138 / 550,327 | 26,481,264 / 29,036,709 | 1,215,450 / 1,188,511 | 2,065,413 / 2,150,065 |
 | 16,777,216 | 8,934,117 / 8,903,717 | 413,913,566 / 442,461,614 | 19,234,300 / 19,054,733 | 32,995,464 / 35,428,262 |
 
+#### Portable binary digests
+
+`-D PORTABLE` selects the ATL SHA-256 implementation on Windows. Medians
+in ns per 1 KiB digest on the i5-11300H, 11 runs rotating compiler order
+and optimization level. All 12 input sizes produced matching checksums.
+
+| Algorithm | Level | `c546e070` | `77a98c58` | `abc3ab91` baseline | `abc3ab91` amd64-v2 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| SHA-256 | O1 | 8,303 | 7,907 | 7,299 | 7,328 |
+| SHA-256 | O2 | 7,741 | 7,859 | 6,424 | 6,448 |
+| SHA-256 | O3 | 7,516 | 8,258 | 6,699 | 6,703 |
+| BLAKE3 | O1 | 1,025 | 1,084 | 1,078 | 986 |
+| BLAKE3 | O2 | 1,028 | 1,099 | 1,077 | 984 |
+| BLAKE3 | O3 | 1,077 | 1,119 | 1,088 | 964 |
+
+At 64 KiB, O2 BLAKE3 took 69.0 µs on `c546e070` and 73.5 / 66.9 µs
+on baseline / v2. At 16 MiB the v2 result ranged from 4.8% slower at O1
+to 14.0% faster at O3. Use `-cpu amd64-v2` only for compatible targets.
+
+```sh
+atl bench -verify-ir -O2 -cpu baseline -raw -count 11 -time 65ms -D PORTABLE atl-benchmarks/common/hash/hashing_bench.atl
+```
+
 ### Source cache
 
 Run `common/compiler/cache.atl` with an empty output directory. Build
