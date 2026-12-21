@@ -126,14 +126,10 @@ func shared_access(@borrow_mut b testing.B, writing bool) Result {
 }
 
 @bench
-func readers(@borrow_mut b testing.B) Result {
-	shared_access(b, false)?
-}
+func readers(@borrow_mut b testing.B) Result => shared_access(b, false)?
 
 @bench
-func mixed(@borrow_mut b testing.B) Result {
-	shared_access(b, true)?
-}
+func mixed(@borrow_mut b testing.B) Result => shared_access(b, true)?
 
 func sum_snapshot(map SafeMap<int32, int32>) Result<int64> {
 	scoped snapshot := map.snapshot()?

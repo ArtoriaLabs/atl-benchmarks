@@ -1,0 +1,37 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.text.utf8 import valid
+
+// Each pass reads 4096 bytes. The invalid sample fails in the last scalar.
+@private
+func validate_text(@borrow_mut b testing.B, text, name string, expected bool) Result {
+	assert(text.len == 4096)?
+	var matched int64
+	for b.loop() {
+		if valid(text) == expected {
+			unchecked(matched++)
+		}
+	}
+	assert(matched == b.iterations())?
+	b.report(name, b.iterations(), matched)?
+}
+
+@bench
+func ascii(@borrow_mut b testing.B) Result {
+	scoped text := "0123456789abcdef".repeat(256)?
+	validate_text(b, text, "ascii", true)?
+}
+
+@bench
+func mixed(@borrow_mut b testing.B) Result {
+	scoped text := "abcdef¢計🌊x".repeat(256)?
+	validate_text(b, text, "mixed", true)?
+}
+
+@bench
+func truncated(@borrow_mut b testing.B) Result {
+	scoped text := "🌊a".repeat(820)?
+	validate_text(b, text.prefix(4096), "truncated", false)?
+}

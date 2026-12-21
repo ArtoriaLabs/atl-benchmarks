@@ -5,14 +5,10 @@ from std.errors import CommonError
 import std.testing
 
 @inline @pure
-func advance(x uint32) uint32 {
-	return unchecked(x * 1664525 + 1013904223)
-}
+func advance(x uint32) uint32 => unchecked(x * 1664525 + 1013904223)
 
 @no_heap
-func weighted(x, bias uint32) Result<uint32> {
-	return checked(x * 2 + bias)
-}
+func weighted(x, bias uint32) Result<uint32> => checked(x * 2 + bias)
 
 func math(@borrow_mut b testing.B, n int64, bias uint32, label string) Result {
 	var sum int64
@@ -41,11 +37,9 @@ oneof LoginError {
 	Retry(seconds uint32)
 
 	@from_err
-	static func from_store(error StoreError) LoginError {
-		return switch error {
-			.Missing => .UnknownUser,
-			.Offline => .Unavailable,
-		}
+	static func from_store(error StoreError) LoginError => switch error {
+		.Missing => .UnknownUser,
+		.Offline => .Unavailable,
 	}
 }
 

@@ -119,9 +119,7 @@ func distributions(@borrow_mut b testing.B) Result {
 }
 
 @bench
-func opcodes(@borrow_mut b testing.B) Result {
-	numbers(b, batch, passes)?
-}
+func opcodes(@borrow_mut b testing.B) Result => numbers(b, batch, passes)?
 
 const (
 	passes int64 = 32

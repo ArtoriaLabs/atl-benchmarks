@@ -40,16 +40,10 @@ func run(@borrow_mut b testing.B, size usize, text bool) Result {
 }
 
 @bench
-func string_long(@borrow_mut b testing.B) Result {
-	run(b, 4096, true)?
-}
+func string_long(@borrow_mut b testing.B) Result => run(b, 4096, true)?
 
 @bench
-func slice_long(@borrow_mut b testing.B) Result {
-	run(b, 4096, false)?
-}
+func slice_long(@borrow_mut b testing.B) Result => run(b, 4096, false)?
 
 @bench
-func slice_short(@borrow_mut b testing.B) Result {
-	run(b, 17, false)?
-}
+func slice_short(@borrow_mut b testing.B) Result => run(b, 17, false)?

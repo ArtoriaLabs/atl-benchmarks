@@ -19,8 +19,8 @@ def compiler_meter(atl, source, work, target):
     return program
 
 
-def compiler_totals(atl, source, fixture, work, target):
+def compiler_totals(atl, source, fixture, work, target, mode="release"):
     program = compiler_meter(atl, source, work, target)
-    count, _ = target.run(program, "obj", fixture / "compiler", work / "output.o", fixture / "stdlib")
+    count, _ = target.run(program, "obj", "-" + mode, fixture / "compiler", work / "output.o", fixture / "stdlib")
     calls, size = map(int, count.split())
     return calls, size

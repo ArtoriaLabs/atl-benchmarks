@@ -24,14 +24,10 @@ struct field {}
 const depth_limit int64 = 96
 
 @inline
-func encode<T Any>(@borrow value T) Result<@owned string> {
-	return meta.read<field>(value, write)
-}
+func encode<T Any>(@borrow value T) Result<@owned string> => meta.read<field>(value, write)
 
 @inline
-func decode<T Default>(data string) Result<@owned T> {
-	return meta.create<T, field>(data, read)
-}
+func decode<T Default>(data string) Result<@owned T> => meta.create<T, field>(data, read)
 
 @private @no_heap
 func check_list(info meta.FieldType) Result {
@@ -97,9 +93,8 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, dept
 }
 
 @private
-func read(@borrow_mut view meta.MutableRecordView<field>, data string) Result {
+func read(@borrow_mut view meta.MutableRecordView<field>, data string) Result =>
 	read_record(view, data, 0)?
-}
 
 @private
 func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, depth int64) Result {

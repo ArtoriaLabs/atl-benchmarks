@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import compiler_totals
+from compiler_cases import compare_programs, TOPICS
 from constraints import compare_constraints
 from macros import compare_macros
 from incremental import compare_edits
@@ -129,7 +130,8 @@ def self_compile(args, work, rows):
     tools = [("current", args.atl, args.src)]
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline, fixture))
-    for mode in ("release", "debug"):
+    modes = (args.level,) if args.only == "self" and args.level else ("release", "debug")
+    for mode in modes:
         for i in range(args.samples + 1):
             for name, tool, _ in ordered(tools, i):
                 key = f"self.{mode}.{name}"
@@ -146,7 +148,7 @@ def self_compile(args, work, rows):
                     rows[f"{key}.{phase}_ms"].append(us / 1000)
     if not args.skip_meter:
         for name, tool, src in tools:
-            requests, size = compiler_totals(tool, src, fixture, work / name, target)
+            requests, size = compiler_totals(tool, src, fixture, work / name, target, modes[0])
             rows[f"self.{name}.requests"].append(requests)
             rows[f"self.{name}.requested_bytes"].append(size)
 
@@ -164,15 +166,15 @@ def main():
     parser.add_argument("--files", type=positive, default=32)
     parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
-    parser.add_argument("--only", choices=["self", "project", "macros", "incremental", *CONSTRAINT_TOPICS])
-    parser.add_argument("--level", choices=["debug", "O1", "O2", "O3"], default="O1",
-                        help="build mode for --only incremental")
+    parser.add_argument("--only", choices=["self", "project", "macros", "incremental", *CONSTRAINT_TOPICS, *TOPICS])
+    parser.add_argument("--level", choices=["debug", "O1", "O2", "O3"],
+                        help="build mode for --only self or --only incremental")
     parser.add_argument("--out", type=Path, required=True)
     target_option(parser)
     args = parser.parse_args()
     if args.darling and args.only not in ("self", "macros"):
         parser.error("select --only self or --only macros with --darling")
-    if args.baseline and not args.fixture and args.only not in CONSTRAINT_TOPICS:
+    if args.baseline and not args.fixture and args.only not in (*CONSTRAINT_TOPICS, *TOPICS):
         parser.error("--baseline needs --fixture")
     comparisons = Comparisons(args, __file__, Target(args.darling))
     rows = defaultdict(list)
@@ -181,7 +183,10 @@ def main():
         work = Path(scratch)
         if args.only in CONSTRAINT_TOPICS:
             compare_constraints(args, work, rows)
+        elif args.only in TOPICS:
+            compare_programs(args, work, rows)
         elif args.only == "incremental":
+            args.level = args.level or "O1"
             main = generate(work, "atl", args.files, args.functions)
             compare_edits(args, work, rows, main)
         elif args.only == "macros":

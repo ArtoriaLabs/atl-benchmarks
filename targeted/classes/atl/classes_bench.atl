@@ -23,9 +23,7 @@ class Node: Transform {
 	}
 
 	@inline @pure
-	func direct(tick int64) int64 {
-		return this.id.wrap_add(tick)
-	}
+	func direct(tick int64) int64 => this.id.wrap_add(tick)
 
 	@abstract @pure
 	func apply(tick int64) int64
@@ -39,9 +37,7 @@ class Node: Transform {
 @sealed
 class Add: Node {
 	@override @pure
-	func apply(tick int64) int64 {
-		return this.id.wrap_add(tick)
-	}
+	func apply(tick int64) int64 => this.id.wrap_add(tick)
 
 	@extend_traversal @no_heap
 	func notify(tick int64) {
@@ -52,9 +48,7 @@ class Add: Node {
 @sealed
 class Flip: Node {
 	@override @pure
-	func apply(tick int64) int64 {
-		return this.id ^ tick
-	}
+	func apply(tick int64) int64 => this.id ^ tick
 
 	@extend_traversal @no_heap
 	func notify(tick int64) {
@@ -63,9 +57,7 @@ class Flip: Node {
 }
 
 @inline @pure
-func through_interface(item Transform, tick int64) int64 {
-	return item.apply(tick)
-}
+func through_interface(item Transform, tick int64) int64 => item.apply(tick)
 
 func populate(@borrow_mut nodes List<@owned Node>, seed int64) Result {
 	for index in int64(0)..count {

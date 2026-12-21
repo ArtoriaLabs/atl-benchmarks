@@ -223,6 +223,4 @@ func maps(@borrow_mut b testing.B) Result {
 }
 
 @bench
-func paths(@borrow_mut b testing.B) Result {
-	strings(b, 12288, 4, 16)?
-}
+func paths(@borrow_mut b testing.B) Result => strings(b, 12288, 4, 16)?
