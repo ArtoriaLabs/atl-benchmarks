@@ -2,6 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import std.hash
+#ifndef HEX
+#ifdef PORTABLE
+from std.hash.sha256.portable import sha256_bytes
+#else
+from std.hash import sha256_bytes
+#endif
+#endif
 import std.testing
 from bench.common.support.inputs import pattern
 
@@ -12,8 +19,12 @@ const sizes = int64[12]{
 }
 
 #ifndef HEX
+#ifdef PORTABLE
+@no_heap
+#else
 #ifndef OS_WINDOWS
 @no_heap
+#endif
 #endif
 #endif
 func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64> {
@@ -37,7 +48,7 @@ func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64
 			first := digest.get(0) ?? 0
 			digest.destroy()
 #else
-			digest := hash.sha256_bytes(input)?
+			digest := sha256_bytes(input)?
 			first := digest[0]?
 #endif
 			checksum = checksum.wrap_add(uint64(first))
