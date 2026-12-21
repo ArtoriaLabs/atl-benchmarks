@@ -1,14 +1,14 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Measure small SDK dependency sets and branch-sensitive byte access."""
+"""Measure SDK dependencies, branch-sensitive byte access and order proofs."""
 
 import re
 
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "guards")
+TOPICS = ("sdk", "guards", "relations")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -74,12 +74,48 @@ func main() int32 => int32.wrap(read(storage, first))
 """
 
 
+def relations():
+    # Read through both declared and dynamically established edges. Every
+    # capacity check is required to prove that the final subtraction fits.
+    for count in (64, 256, 1024):
+        fields = [f"x{i}" for i in range(count + 1)]
+        pairs = list(zip(fields, fields[1:]))
+        for shape in ("declared", "branches"):
+            attrs = ""
+            if shape == "declared":
+                # The tightest bound is at the far end of the chain.
+                rules = [f"{a} <= {b}" for a, b in reversed(pairs)]
+                attrs = "from std.contracts import always\n\n@always("
+                attrs += " && ".join([f"x{count} <= 65535", *rules]) + ")\n"
+                body = f"=> this.x{count} - this.x0"
+            else:
+                checks = "".join(f"""		if this.{a} > this.{b} {{
+			return 0
+		}}
+""" for a, b in pairs)
+                body = f"""{{
+{checks}		return this.x{count} - this.x0
+	}}"""
+            yield f"{count}.{shape}", f"""{attrs}struct Cursor {{
+	var {", ".join(fields)} usize
+
+	@pure
+	func distance() usize {body}
+}}
+
+var row Cursor
+
+@no_heap
+func main() int32 => int32.wrap(row.distance())
+"""
+
+
 def compare_programs(args, work, rows):
     tools = [("current", args.atl)]
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline))
     sources = []
-    cases = members() if args.only == "sdk" else guards()
+    cases = {"sdk": members, "guards": guards, "relations": relations}[args.only]()
     for name, body in cases:
         source = work / f"{name}.atl"
         source.write_text(HEADER + body, encoding="utf-8")

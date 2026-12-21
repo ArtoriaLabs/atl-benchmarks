@@ -23,7 +23,7 @@ def raw_results(log):
         yield name, int(n), int(checksum), int(ns) / int(n), calls, size
 
 
-def compare(args, work, rows, source, go_programs, names, expected, *, rust, rust_builder=None):
+def compare(args, work, rows, source, go_programs, names, expected, *, rust, rust_builder=None, atl_flags=()):
     commands = {}
     if rust:
         folder = source.parent.parent / "rust"
@@ -39,7 +39,7 @@ def compare(args, work, rows, source, go_programs, names, expected, *, rust, rus
             variant = name + ("_mem" if counted else "")
             out = work / (variant + "-bench" + EXE)
             flags = ["-mem"] if counted else []
-            run(compiler, "bench", "-c", *flags, "-cache", work / "cache", "-o", out, source)
+            run(compiler, "bench", "-c", *atl_flags, *flags, "-cache", work / "cache", "-o", out, source)
             commands[variant] = [out, "-raw", "-n", str(args.n)]
 
     for iteration in range(args.samples + 1):

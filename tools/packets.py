@@ -211,14 +211,15 @@ def codecs(args, work, rows, comparisons):
         "binary_decode": 123457381, "binary_encode": 103,
     }
     compare(args, work, rows, TOPIC / "atl" / "packet_bench.atl", programs, names, expected,
-            rust=rust, rust_builder=rust_bench)
+            rust=rust, rust_builder=rust_bench, atl_flags=args.atl_flags)
     comparisons.finish(rows)
 
 
 def asset(args, work, rows):
     # Same bytes as binary, implemented outside the SDK using public views.
     expected = {"asset_decode": 123457381, "asset_encode": 103}
-    compare(args, work, rows, TOPIC / "atl" / "asset_bench.atl", {}, {}, expected, rust=False)
+    compare(args, work, rows, TOPIC / "atl" / "asset_bench.atl", {}, {}, expected,
+            rust=False, atl_flags=args.atl_flags)
 
 
 def main():
@@ -230,11 +231,17 @@ def main():
     parser.add_argument("--records", type=positive, default=5500)
     parser.add_argument("--n", type=positive, default=50000)
     parser.add_argument("--samples", type=positive, default=9)
+    parser.add_argument("--level", choices=("O1", "O2", "O3", "Os"), help="ATL codec optimization level")
     parser.add_argument("--only", choices=["catalog", "codecs", "dispatch", "scaling", "asset"])
     comparison_options(parser)
     args = parser.parse_args()
+    if args.level and args.only not in ("codecs", "asset"):
+        parser.error("--level requires --only codecs or --only asset")
+    args.atl_flags = ["-" + args.level] if args.level else []
     args.out.parent.mkdir(parents=True, exist_ok=True)
     comparisons = Comparisons(args, __file__, helpers=("batches.py",))
+    if args.level:
+        comparisons.platform["atl_level"] = args.level
     rows = defaultdict(list)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
         if args.only in (None, "catalog"):
