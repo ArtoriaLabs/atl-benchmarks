@@ -13,12 +13,23 @@ express the same constraint. Times are medians for `atl check -timings`.
 
 | N | Clause order | Parse ms | Resolve ms | Analyze + lower ms | Wall ms |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 256 | forward | 4.12 → 3.17 | 0.57 → 0.58 | 7.26 → 6.04 | 18.85 → 16.75 |
-| 256 | reverse | 4.12 → 3.26 | 0.94 → 0.59 | 7.03 → 6.34 | 18.78 → 16.87 |
-| 1,024 | forward | 20.12 → 4.53 | 1.58 → 1.51 | 22.84 → 16.15 | 51.48 → 29.69 |
-| 1,024 | reverse | 20.24 → 4.64 | 7.34 → 1.51 | 22.95 → 15.41 | 57.56 → 28.95 |
-| 4,096 | forward | 257.68 → 10.73 | 6.73 → 6.46 | 167.51 → 54.76 | 440.13 → 80.36 |
-| 4,096 | reverse | 252.42 → 10.79 | 116.05 → 6.53 | 167.05 → 54.84 | 543.60 → 80.20 |
+| 256 | forward | 4.56 → 4.24 | 0.69 → 1.07 | 8.40 → 8.86 | 20.91 → 21.59 |
+| 256 | reverse | 4.72 → 3.92 | 1.13 → 0.94 | 9.32 → 8.59 | 23.22 → 21.20 |
+| 1,024 | forward | 20.59 → 5.52 | 1.76 → 2.50 | 25.00 → 18.47 | 54.80 → 33.85 |
+| 1,024 | reverse | 20.59 → 5.43 | 7.58 → 2.52 | 24.84 → 18.71 | 60.34 → 34.25 |
+| 4,096 | forward | 257.05 → 11.43 | 6.70 → 7.49 | 167.38 → 56.69 | 439.79 → 83.70 |
+| 4,096 | reverse | 253.15 → 11.49 | 115.24 → 7.55 | 167.60 → 57.35 | 544.42 → 84.43 |
+
+At 4,096 terms, nine runs of `--only bounds` gave median wall times of
+69.23 ms for reverse parameter bounds, 42.61 ms for repeated dependent
+clauses, 17.77 ms for a flat intersection and 17.92 ms for a flat union.
+These cases previously hit a depth limit.
+
+`--only aliases` shares the previous alias between two alternatives at
+each level and reads a method with an associated return type. With shared
+lookup and substitution, median analysis and lowering times for depths
+8, 12 and 15 went from 4.17, 16.46 and 125.09 ms to 3.57, 3.49 and 3.54 ms
+respectively (12 alternating pairs on the same machine).
 
 ## Compiler building itself
 
@@ -206,6 +217,8 @@ for cached external comparisons. For self-build comparisons, pass
 
 ```sh
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only constraints --atl-only --samples 12 --out .local-build/perf/constraints.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only bounds --atl-only --samples 9 --out .local-build/perf/bounds.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only aliases --atl-only --samples 12 --out .local-build/perf/aliases.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only project --atl-only --samples 16 --out .local-build/perf/project.json

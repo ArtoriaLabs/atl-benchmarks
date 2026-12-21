@@ -151,6 +151,9 @@ def self_compile(args, work, rows):
             rows[f"self.{name}.requested_bytes"].append(size)
 
 
+CONSTRAINT_TOPICS = ("constraints", "bounds", "aliases")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", required=True, type=absolute)
@@ -161,7 +164,7 @@ def main():
     parser.add_argument("--files", type=positive, default=32)
     parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
-    parser.add_argument("--only", choices=["self", "project", "macros", "incremental", "constraints"])
+    parser.add_argument("--only", choices=["self", "project", "macros", "incremental", *CONSTRAINT_TOPICS])
     parser.add_argument("--level", choices=["debug", "O1", "O2", "O3"], default="O1",
                         help="build mode for --only incremental")
     parser.add_argument("--out", type=Path, required=True)
@@ -169,14 +172,14 @@ def main():
     args = parser.parse_args()
     if args.darling and args.only not in ("self", "macros"):
         parser.error("select --only self or --only macros with --darling")
-    if args.baseline and not args.fixture and args.only != "constraints":
+    if args.baseline and not args.fixture and args.only not in CONSTRAINT_TOPICS:
         parser.error("--baseline needs --fixture")
     comparisons = Comparisons(args, __file__, Target(args.darling))
     rows = defaultdict(list)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         work = Path(scratch)
-        if args.only == "constraints":
+        if args.only in CONSTRAINT_TOPICS:
             compare_constraints(args, work, rows)
         elif args.only == "incremental":
             main = generate(work, "atl", args.files, args.functions)

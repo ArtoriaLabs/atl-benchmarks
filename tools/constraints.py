@@ -1,65 +1,134 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Vary the source order of the same chain of associated-type requirements."""
+"""Compare requirement order, long signatures and shared contract expressions."""
 from measure import ordered, phase_times, run
 
 
-def chain(length, reverse):
-    params = ", ".join(f"P{i} Any" for i in range(length + 1))
-    clauses = ["P0 is Source"]
-    clauses.extend(f"P{i} is Feed<P{i - 1}.Item>" for i in range(1, length + 1))
-    if reverse:
-        clauses.reverse()
-    return f"""// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
-from std.generics import Any
-from std.contracts import always
+"""
 
-interface Source {{
+
+SOURCE = """
+interface Source {
 	type Item Any
-}}
+}
 
-interface Feed<T Any> {{
+interface Feed<T Any> {
 	type Item Any
 
 	@pure
 	func read() T
-}}
+}
 
-struct Chain<{params}> {{
-	@always({" && ".join(clauses)})
-	@pure
-	func available() bool {{
+"""
+
+MAIN = """
+@pure
+func main() int32 {
+	return 0
+}
+"""
+
+
+def chain(length, shape):
+    clauses = []
+    if shape == "params":
+        params = [f"P{i} Feed<P{i - 1}.Item>" for i in range(length, 0, -1)]
+        params.append("P0 Source")
+    elif shape == "repeated":
+        params = ["P0 Source", "P1 Any"]
+        clauses = ["P1 is Feed<P0.Item>"] * length
+    else:
+        params = [f"P{i} Any" for i in range(length + 1)]
+        clauses = ["P0 is Source"]
+        clauses.extend(f"P{i} is Feed<P{i - 1}.Item>" for i in range(1, length + 1))
+        if shape == "reverse":
+            clauses.reverse()
+    condition = f"\t@always({' && '.join(clauses)})\n" if clauses else ""
+    argument = "" if clauses else f"@borrow value P{length}"
+    imports = "from std.generics import Any\n"
+    if clauses:
+        imports += "from std.contracts import always\n"
+    return HEADER + imports + SOURCE + f"""struct Chain<{", ".join(params)}> {{
+{condition}	@pure
+	func available({argument}) bool {{
 		return true
 	}}
 }}
+""" + MAIN
+
+
+def flat(length, operator):
+    expression = operator.join(["Plain", "Copyable"] * (length // 2))
+    return HEADER + f"""from std.generics import Plain, Copyable
+
+type Bound = {expression}
 
 @pure
-func main() int32 {{
-	return 0
+func accept<T Bound>(value T) bool {{
+	return true
 }}
-"""
+""" + MAIN
+
+
+def shared(depth):
+    # The number of paths doubles at each level, but the syntax only grows
+    # by two references to the same alias. Force member and projection lookup.
+    aliases = ["type A0 = Reader & Plain"]
+    for i in range(1, depth + 1):
+        aliases.append(f"type A{i} = (A{i-1} & Plain) | (A{i-1} & Copyable)")
+    return HEADER + """from std.generics import Plain, Copyable
+
+interface Reader {
+	type Item Plain
+
+	@pure
+	func read() Item
+}
+
+""" + "\n".join(aliases) + f"""
+
+@pure
+func read_value<T A{depth}>(input T) T.Item {{
+	return input.read()
+}}
+""" + MAIN
+
+
+def cases(topic, length):
+    if topic == "aliases":
+        return {"shared": shared(length)}
+    if topic == "bounds":
+        return {
+            "params": chain(length, "params"),
+            "repeated": chain(length, "repeated"),
+            "intersection": flat(length, " & "),
+            "union": flat(length, " | "),
+        }
+    return {order: chain(length, order) for order in ("forward", "reverse")}
 
 
 def compare_constraints(args, work, rows):
     tools = [("current", args.atl)]
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline))
-    for length in (256, 1024, 4096):
-        cases = []
-        for order in ("forward", "reverse"):
-            source = work / f"{order}.atl"
-            source.write_text(chain(length, order == "reverse"), encoding="utf8")
-            cases.append((order, source))
+    sizes = (8, 12, 15) if args.only == "aliases" else (256, 1024, 4096)
+    for length in sizes:
+        sources = []
+        for shape, text in cases(args.only, length).items():
+            source = work / f"{shape}.atl"
+            source.write_text(text, encoding="utf8")
+            sources.append((shape, source))
         for i in range(args.samples + 1):
-            for order, source in ordered(cases, i // 2):
+            for shape, source in ordered(sources, i // 2):
                 for name, tool in ordered(tools, i):
                     log, elapsed = run(tool, "check", "-timings", source)
                     phases = phase_times(log, through="analyze + lower")
                     if i:
-                        key = f"constraints.{length}.{order}.{name}"
+                        key = f"{args.only}.{length}.{shape}.{name}"
                         rows[key + ".wall_ms"].append(elapsed)
                         for phase, us in phases.items():
                             rows[f"{key}.{phase}_ms"].append(us / 1000)
