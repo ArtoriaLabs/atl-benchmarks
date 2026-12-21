@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from allocations import compiler_totals
+from constraints import compare_constraints
 from macros import compare_macros
 from incremental import compare_edits
 from comparisons import Comparisons
@@ -160,7 +161,7 @@ def main():
     parser.add_argument("--files", type=positive, default=32)
     parser.add_argument("--functions", type=positive, default=64)
     parser.add_argument("--skip-meter", action="store_true")
-    parser.add_argument("--only", choices=["self", "project", "macros", "incremental"])
+    parser.add_argument("--only", choices=["self", "project", "macros", "incremental", "constraints"])
     parser.add_argument("--level", choices=["debug", "O1", "O2", "O3"], default="O1",
                         help="build mode for --only incremental")
     parser.add_argument("--out", type=Path, required=True)
@@ -168,14 +169,16 @@ def main():
     args = parser.parse_args()
     if args.darling and args.only not in ("self", "macros"):
         parser.error("select --only self or --only macros with --darling")
-    if args.baseline and not args.fixture:
+    if args.baseline and not args.fixture and args.only != "constraints":
         parser.error("--baseline needs --fixture")
     comparisons = Comparisons(args, __file__, Target(args.darling))
     rows = defaultdict(list)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent.resolve()) as scratch:
         work = Path(scratch)
-        if args.only == "incremental":
+        if args.only == "constraints":
+            compare_constraints(args, work, rows)
+        elif args.only == "incremental":
             main = generate(work, "atl", args.files, args.functions)
             compare_edits(args, work, rows, main)
         elif args.only == "macros":

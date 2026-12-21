@@ -4,6 +4,22 @@ Native AMD64 medians on Windows and the Linux VM. The cross-language tables
 use the post-v0.0.14 ATL build with affine loop optimization and historical
 Go and Rust measurements from v0.0.8.
 
+## Dependent method requirements
+
+Windows AMD64, 12 alternating pairs after warmup, `1da9ff94` → indexed
+parser scopes, iterative dependency ordering and direct proof argument slots.
+Each chain has one source plus N dependent clauses. Both source orders
+express the same constraint. Times are medians for `atl check -timings`.
+
+| N | Clause order | Parse ms | Resolve ms | Analyze + lower ms | Wall ms |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 256 | forward | 4.12 → 3.17 | 0.57 → 0.58 | 7.26 → 6.04 | 18.85 → 16.75 |
+| 256 | reverse | 4.12 → 3.26 | 0.94 → 0.59 | 7.03 → 6.34 | 18.78 → 16.87 |
+| 1,024 | forward | 20.12 → 4.53 | 1.58 → 1.51 | 22.84 → 16.15 | 51.48 → 29.69 |
+| 1,024 | reverse | 20.24 → 4.64 | 7.34 → 1.51 | 22.95 → 15.41 | 57.56 → 28.95 |
+| 4,096 | forward | 257.68 → 10.73 | 6.73 → 6.46 | 167.51 → 54.76 | 440.13 → 80.36 |
+| 4,096 | reverse | 252.42 → 10.79 | 116.05 → 6.53 | 167.05 → 54.84 | 543.60 → 80.20 |
+
 ## Compiler building itself
 
 Windows AMD64, `75242f6f` → v0.0.16, both compiling the `75242f6f` tree.
@@ -189,6 +205,7 @@ for cached external comparisons. For self-build comparisons, pass
 `--fixture <pinned-src> --baseline <older-atl>`.
 
 ```sh
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only constraints --atl-only --samples 12 --out .local-build/perf/constraints.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only project --atl-only --samples 16 --out .local-build/perf/project.json

@@ -41,6 +41,18 @@ Use `--force` when fresh comparisons are necessary.
 Use `--atl-only` to skip external tools, `--no-rust` to skip Rust where supported, or
 `--cache-dir PATH` to choose a different cache directory.
 
+## Text cursors
+
+Windows AMD64, median ns per pass through 96 rows or UTF-8 groups.
+Run `atl bench -verify-ir -O2 -count 9 -raw -time 75ms atl-benchmarks/common/text/iteration_bench.atl`.
+
+| Workload | Compiler loop | ATL cursor |
+| --- | ---: | ---: |
+| LF and CRLF | 5,176 | 4,124 |
+| ASCII fields | 8,001 | 6,203 |
+| Comma separator | 4,770 | 4,283 |
+| UTF-8 scalars | 4,845 | 4,309 |
+
 ## Safe byte access
 
 Windows AMD64, median ns/op over nine samples. Run `atl bench -O2 -count 9 -raw`

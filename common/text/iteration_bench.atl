@@ -1,0 +1,59 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Test both delimiter search and scalar decoding, including empty tails.
+// https://github.com/golang/go/blob/8b66a5f5102d116d51deb9fcf0619e908ec192ac/src/strings/iter_test.go#L12-L31
+
+import std.testing
+
+@bench
+func lines(@borrow_mut b testing.B) Result {
+	scoped text := "alpha, beta\r\ngamma, delta\n".repeat(96)?
+	var total usize
+	for b.loop() {
+		for item in text.lines() {
+			total = unchecked(total + 1 + item.len)
+		}
+	}
+	assert(int64.wrap(total) == unchecked(b.iterations() * (25 * 96)))?
+	b.report("lines", b.iterations(), int64.wrap(total))?
+}
+
+@bench
+func fields(@borrow_mut b testing.B) Result {
+	scoped text := "alpha, beta\r\ngamma, delta\n".repeat(96)?
+	var total usize
+	for b.loop() {
+		for item in text.fields() {
+			total = unchecked(total + 1 + item.len)
+		}
+	}
+	assert(int64.wrap(total) == unchecked(b.iterations() * (25 * 96)))?
+	b.report("fields", b.iterations(), int64.wrap(total))?
+}
+
+@bench
+func parts(@borrow_mut b testing.B) Result {
+	scoped text := "alpha, beta\r\ngamma, delta\n".repeat(96)?
+	var total usize
+	for b.loop() {
+		for item in text.split(",") {
+			total = unchecked(total + 1 + item.len)
+		}
+	}
+	assert(int64.wrap(total) == unchecked(b.iterations() * (26 * 96 + 1)))?
+	b.report("parts", b.iterations(), int64.wrap(total))?
+}
+
+@bench
+func scalars(@borrow_mut b testing.B) Result {
+	scoped text := "aβ界".repeat(96)?
+	var total usize
+	for b.loop() {
+		for item in text.split("") {
+			total = unchecked(total + 1 + item.len)
+		}
+	}
+	assert(int64.wrap(total) == unchecked(b.iterations() * (9 * 96)))?
+	b.report("scalars", b.iterations(), int64.wrap(total))?
+}
