@@ -26,6 +26,17 @@ The first four rows repeat 15 commands in order. Other rows use 8,192
 inputs and 32 passes. Weighted hits favor build, run, test and check.
 Timed lookup loops have no heap allocations.
 
+## Switch expressions
+
+Windows AMD64, ATL only, 31 paired samples of the same expression-bodied
+classifiers before and after sharing dispatch with statement switches.
+Median ns/lookup. Both forms built with the new compiler produced identical
+benchmark executables.
+
+| Command | Uniform | Weighted | Miss | Near miss | Shared prefix |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 6.33 → 2.07 | 13.51 → 3.61 | 10.29 → 3.62 | 16.05 → 1.51 | 18.19 → 3.04 | 12.07 → 1.73 |
+
 ## Generated switches and tables
 
 131,072 hits per sample. Compiler costs cover the ATL benchmark driver

@@ -9,18 +9,19 @@ func dispatch(@borrow_mut b testing.B) Result {
 	scoped keys := List<ELEMENT>.new(8192)?
 	var expected int64
 	for i in 0..8192 {
-		state = state.wrap_mul(6364136223846793005).wrap_add(1)
+		state = unchecked(state * 6364136223846793005 + 1)
 		id := int64((state >> 32) % COUNT)
 		SETUP(keys, id)
-		expected = expected.wrap_add(SCORE(id))
+		expected = unchecked(expected + SCORE(id))
 	}
 	var sum int64
 	b.start()?
 	for pass in 0..16 {
 		for key in keys {
-			sum = sum.wrap_add(int64(LOOKUP(key)))
+			value := LOOKUP(key)
+			sum = unchecked(sum + int64(value))
 		}
 	}
-	b.report(NAME, keys.len.wrap_mul(16), sum, "hit")?
-	assert(sum == expected.wrap_mul(16))?
+	b.report(NAME, checked(int64(keys.len) * 16)?, sum, "hit")?
+	assert(sum == unchecked(expected * 16))?
 }

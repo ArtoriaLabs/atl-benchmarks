@@ -11,42 +11,24 @@ const costs := {
 }
 
 @pure
-func cost(op int32) int32 {
-	switch op {
-		case 0:
-			return 1
-		case 1:
-			return 13
-		case 2:
-			return 4
-		case 3:
-			return 0
-		case 4:
-			return 90
-		case 5:
-			return 120
-		case 6:
-			return 18
-		case 7:
-			return 24
-		case 8:
-			return 9
-		case 9:
-			return 80
-		case 10:
-			return 2
-		case 11:
-			return 16
-		case 12:
-			return 10
-		case 13:
-			return 5
-		case 14:
-			return 3
-		case 15:
-			return 7
-	}
-	return 0
+func cost(op int32) int32 => switch op {
+	0 => 1,
+	1 => 13,
+	2 => 4,
+	3 => 0,
+	4 => 90,
+	5 => 120,
+	6 => 18,
+	7 => 24,
+	8 => 9,
+	9 => 80,
+	10 => 2,
+	11 => 16,
+	12 => 10,
+	13 => 5,
+	14 => 3,
+	15 => 7,
+	_ => 0,
 }
 
 func numbers(@borrow_mut b testing.B, batch uint32, passes int64) Result {

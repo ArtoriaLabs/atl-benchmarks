@@ -1,0 +1,51 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.encoding.binary
+import std.testing
+
+@binary.binary_serializable
+struct Counters {
+	@binary.binary_field var a, b, c, d, e, f, g, h uint32
+
+	@pure @inline
+	func total() int64 =>
+		int64(this.a) + this.b + this.c + this.d + this.e + this.f + this.g + this.h
+}
+
+@binary.binary_serializable
+struct Sample {
+	@binary.binary_field var id uint64
+	@binary.binary_field var present bool
+	@binary.binary_field var x, y uint16
+	var omitted uint16
+	@binary.binary_field var z uint16
+}
+
+const wire = "0123456789abcdefghijklmnopqrstuv"
+
+@bench
+func adjacent_numbers(@borrow_mut b testing.B) Result {
+	for b.loop() {
+		row := binary.decode<Counters>(wire)?
+		b.checksum = unchecked(b.checksum + row.total())
+	}
+}
+
+@bench
+func separated_numbers(@borrow_mut b testing.B) Result {
+	for b.loop() {
+		row := binary.decode<Sample>("12345678\x01abcdef")?
+		b.checksum = unchecked(b.checksum + int64.wrap(row.id) + row.x + row.y + row.z + (row.present ? 1 : 0))
+	}
+}
+
+@bench
+func write_numbers(@borrow_mut b testing.B) Result {
+	row := binary.decode<Counters>(wire)?
+	for b.loop() {
+		scoped data := binary.encode(row)?
+		last := data[31]?
+		b.checksum = unchecked(b.checksum + data.len + last)
+	}
+}

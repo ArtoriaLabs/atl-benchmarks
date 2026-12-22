@@ -53,6 +53,15 @@ Run `atl bench -verify-ir -O2 -count 9 -raw -time 75ms atl-benchmarks/common/tex
 | Comma separator | 4,770 | 4,283 |
 | UTF-8 scalars | 4,845 | 4,309 |
 
+`utf8_bench.atl` in the same folder uses the same flags and validates
+4,096 bytes per pass. Median ns on the same host.
+
+| Input | Before | Safe word reads | With bounds proofs |
+| --- | ---: | ---: | ---: |
+| ASCII | 680 | 516 | 307 |
+| Mixed scripts | 8,464 | 8,447 | 6,855 |
+| Truncated final scalar | 8,185 | 7,270 | 5,975 |
+
 ## Safe byte access
 
 Windows AMD64, median ns/op over nine samples. Run `atl bench -O2 -count 9 -raw`

@@ -27,9 +27,7 @@ interface Feed<T Any> {
 
 MAIN = """
 @pure
-func main() int32 {
-	return 0
-}
+func main() int32 => 0
 """
 
 
@@ -54,9 +52,7 @@ def chain(length, shape):
         imports += "from std.contracts import always\n"
     return HEADER + imports + SOURCE + f"""struct Chain<{", ".join(params)}> {{
 {condition}	@pure
-	func available({argument}) bool {{
-		return true
-	}}
+	func available({argument}) bool => true
 }}
 """ + MAIN
 
@@ -68,9 +64,7 @@ def flat(length, operator):
 type Bound = {expression}
 
 @pure
-func accept<T Bound>(value T) bool {{
-	return true
-}}
+func accept<T Bound>(value T) bool => true
 """ + MAIN
 
 
@@ -92,9 +86,7 @@ interface Reader {
 """ + "\n".join(aliases) + f"""
 
 @pure
-func read_value<T A{depth}>(input T) T.Item {{
-	return input.read()
-}}
+func read_value<T A{depth}>(input T) T.Item => input.read()
 """ + MAIN
 
 

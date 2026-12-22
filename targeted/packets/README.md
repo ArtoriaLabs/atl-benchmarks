@@ -25,6 +25,28 @@ ATL uses the shared descriptor codecs. Allocation counts are per operation.
 | Ordered binary decode | 199.5 → 194.5 / 90.1 | 607.8 → 597.0 / 257.8 | 2 / 2 | 73 / 73 |
 | Ordered binary encode | 174.1 → 170.6 / 52.2 | 496.4 → 491.6 / 143.4 | 1 / 1 | 128 / 103 |
 
+## Borrowed input and counted arrays
+
+ATL on Windows AMD64. The same packet before and after switching to
+borrowed input, batching adjacent fields and allocating the first scalar
+batch at its known size. Median ns/op over 21 paired samples with the same
+wire sizes and checksums. Add `--atl-only --baseline <older-atl> --level O2`
+to the `--only codecs` command below, or use `--level O1`.
+
+| Operation | `-O1` | `-O2` |
+| --- | ---: | ---: |
+| JSON decode | 701.1 → 689.0 | 681.8 → 638.6 |
+| JSON encode | 543.1 → 551.4 | 533.9 → 551.5 |
+| Protobuf decode | 317.0 → 297.1 | 297.3 → 279.4 |
+| Protobuf encode | 253.3 → 242.7 | 239.8 → 234.0 |
+| Ordered binary decode | 180.5 → 156.7 | 176.0 → 166.8 |
+| Ordered binary encode | 165.0 → 143.7 | 154.3 → 141.9 |
+
+`atl bench -O2 -verify-ir -raw -n 500000 atl-benchmarks/common/encoding/binary_bench.atl`
+isolates the field layout. Over 23 rotating samples, reading eight adjacent
+numbers took 65.2 → 31.0 ns and writing them took 129.2 → 65.2 ns. Reading
+fields separated by a boolean and an omitted field took 41.7 → 40.2 ns.
+
 ## External codec experiment
 
 An external ATL package encodes the same 103 bytes as ordered binary.

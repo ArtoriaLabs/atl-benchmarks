@@ -35,9 +35,7 @@ func classify(x int64) int64 {
 }
 
 @pure
-func main() int32 {
-	return classify(3) == 37 ? 0 : 1
-}
+func main() int32 => classify(3) == 37 ? 0 : 1
 """
 
 
@@ -84,13 +82,9 @@ func decode(seed int64) Result<int64> {
 }
 
 @pure
-func main() int32 {
-	switch decode(7) {
-		case .Success(value):
-			return value == 0 ? 1 : 0
-		case .Err(error):
-			return 1
-	}
+func main() int32 => switch decode(7) {
+	.Success(value) => value == 0 ? 1 : 0,
+	.Err(error) => 1,
 }
 """
 

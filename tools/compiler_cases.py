@@ -1,14 +1,14 @@
 # Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 # SPDX-License-Identifier: MIT
 
-"""Measure SDK dependencies, branch-sensitive byte access and order proofs."""
+"""Measure source discovery, switch lowering and compile-time proofs."""
 
 import re
 
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "guards", "relations")
+TOPICS = ("sdk", "receivers", "guards", "relations", "switches")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -36,6 +36,49 @@ def members():
 
 @no_heap
 func main() int32 => {expr}
+"""
+
+
+def receivers():
+    # Increasing numbers of static calls share a single alias chain.
+    # The control uses the builtin spelling in otherwise identical source.
+    for count in (64, 256, 1024):
+        aliases = "".join(f"type Other{i} = byte\n" for i in range(count))
+        aliases += "type Id0 = int32\n"
+        aliases += "".join(f"type Id{i} = Id{i - 1}\n" for i in range(1, 64))
+        for name, receiver in (("direct", "int32"), ("alias", "Id63")):
+            calls = f"\t{receiver}.parse(text).ignore_error()\n" * count
+            yield f"{count}.{name}", f"""{aliases}
+@pure
+func scan(text string) {{
+{calls}}}
+
+@pure
+func main() int32 {{
+	scan("42")
+	return 0
+}}
+"""
+
+
+def switches():
+    # A dense numeric table isolates checking. The text classifier also
+    # measures the cost of choosing a dispatch strategy and emitting it.
+    for count in (64, 256, 1024):
+        for kind, typ, input_value in (("integer", "int32", "77"), ("text", "string", '"cmd0077"')):
+            arms = []
+            for i in range(count):
+                key = str(i) if kind == "integer" else f'"cmd{i:04d}"'
+                arms.append(f"\t{key} => {(19 * i) % 113},\n")
+            yield f"{count}.{kind}", f"""var key {typ} = {input_value}
+
+@pure
+func classify(value {typ}) int32 => switch value {{
+{"".join(arms)}\t_ => -1,
+}}
+
+@no_heap
+func main() int32 => classify(key)
 """
 
 
@@ -74,30 +117,45 @@ func main() int32 => int32.wrap(read(storage, first))
 """
 
 
+def ordered_guards(pairs, indent):
+    return "".join(f"{indent}if this.{a} > this.{b} {{\n{indent}\treturn 0\n{indent}}}\n"
+                   for a, b in pairs)
+
+
 def relations():
     # Read through both declared and dynamically established edges. Every
     # capacity check is required to prove that the final subtraction fits.
     for count in (64, 256, 1024):
         fields = [f"x{i}" for i in range(count + 1)]
         pairs = list(zip(fields, fields[1:]))
-        for shape in ("declared", "branches"):
+        for shape in ("declared", "branches", "join"):
             attrs = ""
+            extra = ""
             if shape == "declared":
                 # The tightest bound is at the far end of the chain.
                 rules = [f"{a} <= {b}" for a, b in reversed(pairs)]
                 attrs = "from std.contracts import always\n\n@always("
                 attrs += " && ".join([f"x{count} <= 65535", *rules]) + ")\n"
                 body = f"=> this.x{count} - this.x0"
-            else:
-                checks = "".join(f"""		if this.{a} > this.{b} {{
-			return 0
-		}}
-""" for a, b in pairs)
+            elif shape == "branches":
+                checks = ordered_guards(pairs, "\t\t")
                 body = f"""{{
 {checks}		return this.x{count} - this.x0
 	}}"""
+            else:
+                # Both paths prove the same facts in different orders.
+                # The join must retain every edge to prove the subtraction.
+                extra = "\n\tvar reverse bool"
+                forward = ordered_guards(pairs, "\t\t\t")
+                reverse = ordered_guards(reversed(pairs), "\t\t\t")
+                body = f"""{{
+		if this.reverse {{
+{reverse}		}} else {{
+{forward}		}}
+		return this.x{count} - this.x0
+	}}"""
             yield f"{count}.{shape}", f"""{attrs}struct Cursor {{
-	var {", ".join(fields)} usize
+	var {", ".join(fields)} usize{extra}
 
 	@pure
 	func distance() usize {body}
@@ -115,7 +173,14 @@ def compare_programs(args, work, rows):
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline))
     sources = []
-    cases = {"sdk": members, "guards": guards, "relations": relations}[args.only]()
+    generators = {
+        "sdk": members,
+        "receivers": receivers,
+        "guards": guards,
+        "relations": relations,
+        "switches": switches,
+    }
+    cases = generators[args.only]()
     for name, body in cases:
         source = work / f"{name}.atl"
         source.write_text(HEADER + body, encoding="utf-8")
@@ -129,6 +194,7 @@ def compare_programs(args, work, rows):
                     continue
                 key = f"{args.only}.{name}.{version}"
                 rows[key + ".wall_ms"].append(elapsed)
+                rows[key + ".object_bytes"].append(obj.stat().st_size)
                 for phase, us in phase_times(log).items():
                     rows[f"{key}.{phase.strip()}_ms"].append(us / 1000)
                 for stat in ("source files", "generic function instances", "SSA values",

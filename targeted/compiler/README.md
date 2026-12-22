@@ -31,6 +31,55 @@ lookup and substitution, median analysis and lowering times for depths
 8, 12 and 15 went from 4.17, 16.46 and 125.09 ms to 3.57, 3.49 and 3.54 ms
 respectively (12 alternating pairs on the same machine).
 
+## Source loading and proofs
+
+Windows AMD64, `atl obj -O2 -timings`, alternating pairs after warmup.
+For `--only sdk`, `ac7a9ffe` → demand-loaded methods, 17 pairs. Counts
+include the application file. Each method uses its ATL definition.
+
+| Expression | Source files | Generic instances | Wall ms |
+| --- | ---: | ---: | ---: |
+| `unchecked(a + b)` | 1 → 1 | 0 → 0 | 8.61 → 8.69 |
+| User method | 29 → 2 | 41 → 0 | 15.20 → 9.02 |
+| `a.wrap_add(b)` | 29 → 3 | 41 → 0 | 15.03 → 9.66 |
+| `float32(1.5).bits()` | 36 → 5 | 41 → 1 | 15.69 → 9.44 |
+| `"abc".len` | 29 → 3 | 41 → 0 | 14.91 → 9.11 |
+
+`--only receivers` repeats a static call through a 64-link alias alongside
+one unrelated declaration per call. Load and parse medians in ms over
+11 pairs. The control spells `int32` directly in the same workload.
+
+| Calls | Alias before indexing | Alias with cached paths | Direct with indexing |
+| ---: | ---: | ---: | ---: |
+| 64 | 5.78 | 1.41 | 1.37 |
+| 256 | 50.41 | 1.85 | 1.65 |
+| 1,024 | 697.26 | 2.94 | 2.61 |
+
+`--only switches` compares linear checking and text comparisons with
+indexed checking and shared dispatch. Medians over 23 pairs at 1,024 arms.
+Object size includes the lookup data.
+
+| Switch key | Analyze + lower, ms | Wall ms | Object bytes |
+| --- | ---: | ---: | ---: |
+| `int32` | 1.28 → 0.82 | 11.08 → 10.75 | 16,120 → 16,136 |
+| `string` | 9.23 → 0.99 | 21.79 → 11.21 | 43,728 → 12,158 |
+
+`--only relations` proves the final subtraction through a chain of field
+comparisons. The join uses opposite orders on two branches. Medians for
+analysis and lowering in ms, before and after indexing relations and
+deduplicating joins, 13 pairs.
+
+| Chain | 64 | 256 | 1,024 |
+| --- | ---: | ---: | ---: |
+| `@always` | 0.27 → 0.24 | 0.85 → 0.27 | 9.85 → 0.35 |
+| Branches | 0.69 → 0.64 | 2.90 → 1.74 | 23.94 → 5.21 |
+| Join | 1.19 → 1.00 | 5.53 → 3.08 | 53.45 → 11.84 |
+
+`--only guards` compares against `9d84e447` over 15 pairs. At 1,024 guarded
+eight-byte reads, eliminated checks rose from 1,024 to 2,048 and wall time
+fell from 75.31 to 64.27 ms. Sibling branches each one byte short kept
+all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
+
 ## Compiler building itself
 
 Windows AMD64, `75242f6f` → v0.0.16, both compiling the `75242f6f` tree.
@@ -40,6 +89,10 @@ Windows AMD64, `75242f6f` → v0.0.16, both compiling the `75242f6f` tree.
 | --- | ---: | ---: | ---: |
 | Release | 487.2 → 483.3 | 211.5 → 207.9 | 3,048,722 → 3,045,370 |
 | Debug | 433.1 → 440.2 | 185.5 → 182.8 | 4,067,190 → 4,067,190 |
+
+At `-O2` on the `2e973c8b` source fixture, `2e973c8b` → indexed receiver
+lookup and aggregate return forwarding took 744.1 → 733.0 ms over 17 pairs.
+The object grew from 3,049,750 to 3,059,140 bytes.
 
 ### Post-v0.0.14 comparison
 
@@ -113,6 +166,21 @@ Both builds reused 2,095 native bodies on the application edit and 2,941
 on the compiler edit. The latter also reused 490 parsed files and, at
 `-O2`, 3,204 optimized functions. Analysis and lowering still took
 247 ms of the v0.0.16 compiler edit at `-O2`.
+
+### Syntax reuse across SDK imports and directives
+
+Windows AMD64, `-O2`, pinned `2e973c8b` inputs, 16 alternating pairs.
+The baseline reparsed primitive declarations and every file containing
+`#`. Both builds checked module options and regenerated identical outputs
+after changing the destination path. Times are medians in ms.
+
+| Edit | Parsed files reused | Load + parse | Edit total | Unchanged | Empty cache |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Application | 61 → 72 | 15.8 → 14.6 | 84.1 → 80.8 | 13.4 → 13.7 | 158.4 → 159.2 |
+| Compiler | 482 → 602 | 84.0 → 78.4 | 445.6 → 439.3 | 37.1 → 37.2 | 942.4 → 958.3 |
+
+The compiler edit reused 3,425 optimized functions and 3,134 native bodies
+in both builds. Analysis and lowering took 249 ms with the extra syntax hits.
 
 ### Whole-build cache → module cache
 
@@ -219,6 +287,11 @@ for cached external comparisons. For self-build comparisons, pass
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only constraints --atl-only --samples 12 --out .local-build/perf/constraints.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only bounds --atl-only --samples 9 --out .local-build/perf/bounds.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only aliases --atl-only --samples 12 --out .local-build/perf/aliases.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only sdk --atl-only --samples 17 --out .local-build/perf/sdk.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only receivers --atl-only --samples 11 --out .local-build/perf/receivers.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only relations --atl-only --samples 13 --out .local-build/perf/relations.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only guards --atl-only --samples 15 --out .local-build/perf/guards.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only project --atl-only --samples 16 --out .local-build/perf/project.json

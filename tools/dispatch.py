@@ -44,7 +44,7 @@ def string_keys(pattern, n, atl):
 
     keys[0] = '"engine.scene.materials.renderer.1000"'
     if atl:
-        return keys, f"""if !id {{
+        return keys, f"""if id == 0 {{
 			keys.append_reserved({keys[0]}.clone()?)?
 		}} else {{
 			keys.append_reserved({expr})?
@@ -61,7 +61,7 @@ def integer_keys(pattern, n, atl):
     keys = [str((i // block) * 10000 + i % block) for i in range(n)]
     expr = f"(id / {block}) * 10000 + id % {block}"
     if atl:
-        return keys, f"keys.append_reserved((id / {block}).wrap_mul(10000).wrap_add(id % {block}))?"
+        return keys, f"keys.append_reserved(unchecked((id / {block}) * 10000 + id % {block}))?"
     return keys, f"keys[i] = {expr}"
 
 
@@ -77,7 +77,13 @@ def table(keys, atl):
 
 
 def classifier(keys, typ, bodies, atl):
-    lines = ["@pure @no_heap"] if atl else []
+    lines = ["@pure"] if atl else []
+    if atl and not bodies:
+        lines.append(f"func classify(key {typ}) int32 => switch key {{")
+        lines.extend(f"\t{key} => {score(i)}," for i, key in enumerate(keys))
+        lines.extend(["\t_ => 0,", "}"])
+        return "\n".join(lines) + "\n"
+
     lines.append(f"func classify(key {typ}) int32 {{")
     if bodies:
         lines.append("\tvar result int32")
@@ -143,7 +149,7 @@ def source(pattern, n, lang):
             "contains": "(entries.contains(key) ? 1 : 0)",
             "values": "entries[key]?",
         }.get(pattern, "classify(key)")
-        expected = "1" if pattern == "contains" else "(id.wrap_mul(73).wrap_add(91) % 4093).wrap_add(1)"
+        expected = "1" if pattern == "contains" else "unchecked((id * 73 + 91) % 4093 + 1)"
         storage = "@owned string" if typ == "string" else typ
         statement = setup.replace("\n", " \\\n")
         definitions = (
