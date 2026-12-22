@@ -33,9 +33,9 @@ func check_all() Result<int64, Error> {
 	for i, entry in messages {
 		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
 		for pass in 0..2 {
-			size := int64(data[pos]?)
-			start := pos.wrap_add(1)
-			pos = start.wrap_add(size)
+			size := int64(data.at(pos)?)
+			start := checked(pos + 1)?
+			pos = checked(start + size)?
 			payload := data.slice(start, pos)?
 			scoped record := pb.decode_dynamic(entry.record, payload)?
 			view := attributes.project<pb.protobuf_field>(record.view())?

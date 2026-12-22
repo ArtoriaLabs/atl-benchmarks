@@ -96,12 +96,29 @@ deduplicating joins, 13 pairs.
 | Branches | 0.69 → 0.64 | 2.90 → 1.74 | 23.94 → 5.21 |
 | Join | 1.19 → 1.00 | 5.53 → 3.08 | 53.45 → 11.84 |
 
+`--only index_joins` tests a final bracket read after choosing a forward or
+reverse index. Analysis and lowering in ms before and after reusing shared
+proofs, 10 alternating pairs on Windows AMD64. All cases emitted the same
+number of code bytes. At 1,024 distinct indices sharing a single length,
+total compilation time fell from 106 to 40 ms.
+
+| Arms | Shared length | Switch | Chained choices |
+| ---: | ---: | ---: | ---: |
+| 64 | 1.77 → 1.46 | 1.77 → 1.74 | 2.38 → 2.20 |
+| 256 | 9.56 → 4.31 | 3.22 → 2.97 | 5.98 → 5.71 |
+| 1,024 | 87.19 → 19.83 | 8.38 → 7.89 | 20.90 → 20.17 |
+
 `--only guards` compares against `9d84e447` over 15 pairs. At 1,024 guarded
 eight-byte reads, eliminated checks rose from 1,024 to 2,048 and wall time
 fell from 75.31 to 64.27 ms. Sibling branches each one byte short kept
 all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
 
 ## Compiler building itself
+
+Windows AMD64, ATL-only `-O1`, 12 alternating pairs building `dd39995e`.
+From `56f918ee` to the optional payload and range proof changes, median
+wall time was 666.8 → 652.6 ms, analysis and lowering 313.2 → 307.3 ms,
+and object size 3,753,633 → 3,738,273 bytes.
 
 Windows AMD64, `75242f6f` → v0.0.16, both compiling the `75242f6f` tree.
 24 paired samples after warmup, alternating which compiler ran first.

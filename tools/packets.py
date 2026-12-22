@@ -67,7 +67,7 @@ def declarations(folder, lang, count):
             record(packet, scalars)
             fields.append((f"p{i}", packet))
         record(group, fields)
-        sequence = {"atl": f"List<{group}>", "go": f"[]{group}", "rust": f"Vec<{group}>"}
+        sequence = {"atl": f"List<@owned {group}>", "go": f"[]{group}", "rust": f"Vec<{group}>"}
         groups.append((f"g{offset}", sequence[lang]))
     record("Catalog", groups)
     extension = "rs" if rust else lang
@@ -79,7 +79,7 @@ def entry(lang, all_types, seed):
     typ = "Catalog" if all_types else "Packet0"
     payload = json.dumps({"g0": [{"p0": data}]} if all_types else data)
     if lang == "atl":
-        path = "(value.g0[0]?).p0" if all_types else "value"
+        path = "(value.g0.at(0)?).p0" if all_types else "value"
         return f"""import std.encoding.json
 from packets.schema import {typ}
 
