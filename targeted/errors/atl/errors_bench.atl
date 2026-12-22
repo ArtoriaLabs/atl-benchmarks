@@ -83,14 +83,14 @@ func domain(@borrow_mut b testing.B, n int64) Result {
 func indexing(@borrow_mut b testing.B, n int64) Result {
 	var values int64[127]
 	for i in int64(0)..values.len {
-		values[i]? = i ^ 57
+		values[i] = i ^ 57
 	}
 	var x uint32 = 17
 	var sum int64
 	b.start()?
 	for i in int64(0)..n {
 		x = advance(x)
-		value := switch checked(values[int64(x >> 25)]) {
+		value := switch checked(values.at(int64(x >> 25))) {
 			.Success(v) => v,
 			.Err(_) => int64(-1),
 		}

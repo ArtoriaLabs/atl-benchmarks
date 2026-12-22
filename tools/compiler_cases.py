@@ -8,7 +8,7 @@ import re
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "receivers", "guards", "relations", "switches")
+TOPICS = ("sdk", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -57,6 +57,122 @@ func scan(text string) {{
 func main() int32 {{
 	scan("42")
 	return 0
+}}
+"""
+
+
+def scopes():
+    # Compare many children of one type with disjoint scopes that all
+    # declare a child of the same name. Both need unqualified lookups.
+    for count in (64, 256, 1024):
+        for shape in ("siblings", "owners"):
+            lines = []
+            if shape == "siblings":
+                lines.append("struct Directory {\n")
+            for i in range(count):
+                child = f"Item{i}" if shape == "siblings" else "Item"
+                if shape == "owners":
+                    lines.append(f"struct Directory{i} {{\n")
+                lines.append(f"""
+	struct {child} {{
+		var value int32
+	}}
+
+	@pure
+	func read{i}(item {child}) int32 {{
+		copy := item
+		return copy.value
+	}}
+""")
+                if shape == "owners":
+                    lines.append("}\n")
+            if shape == "siblings":
+                lines.append("}\n")
+            owner = "Directory" if shape == "siblings" else f"Directory{count - 1}"
+            lines.append(f"""
+@pure
+func main() int32 => {owner}{{}}.read{count - 1}({owner}.{child}{{value: 42}})
+""")
+            yield f"{count}.{shape}", "".join(lines)
+
+
+def arrays():
+    # Keep the same number of type uses. Only the number of distinct
+    # fixed extents changes. An unrelated method must stay uninstantiated.
+    for count in (256, 1024, 4096):
+        for shape in ("shared", "distinct"):
+            lines = []
+            for i in range(count):
+                extent = i + 1 if shape == "distinct" else count
+                lines.append(f"@pure\nfunc width{i}(data byte[{extent}]) usize => data.len\n")
+            lines.append(f"""
+@pure
+func main() int32 {{
+	var data byte[{count}]
+	return width{count - 1}(data) == {count} ? 42 : 0
+}}
+""")
+            yield f"{count}.{shape}", "".join(lines)
+
+
+def index_joins():
+    # Both traversals have the same symbolic limit. No constant array size
+    # or guard at the final access can substitute for joining the arms.
+    for count in (64, 256, 1024):
+        fields = [f"pos{i}" for i in range(count)]
+        guards = "\n".join(f"\tif indices.{key} >= data.len {{\n\t\treturn 0\n\t}}" for key in fields)
+        # All comparisons share a high-degree endpoint. A subtraction
+        # must not expand every one of these edges in every arm.
+        arms = "\n".join(f"\t\t{i} => data.len - 1 - indices.{key}," for i, key in enumerate(fields))
+        yield f"{count}.shared", f"""struct Positions {{
+	var {", ".join(fields)} usize
+}}
+
+var offsets Positions
+var selector int32
+
+@pure
+func read(data byte[], indices Positions, code int32) byte {{
+{guards}
+	index := switch code {{
+{arms}
+		_ => indices.pos0,
+	}}
+	return data[index]
+}}
+
+@no_heap
+func main() int32 {{
+	var data byte[8]
+	return int32(read(data, offsets, selector))
+}}
+"""
+        for shape in ("switch", "choices"):
+            if shape == "switch":
+                arms = ["i" if i % 2 == 0 else "data.len - 1 - i" for i in range(count)]
+                lines = ["index := switch code {"]
+                lines += [f"\t{k} => {arm}," for k, arm in enumerate(arms)]
+                lines += ["\t_ => i,", "}"]
+            else:
+                lines = ["index := i"]
+                lines += [f"index = code == {i} ? data.len - 1 - i : index" for i in range(count)]
+            body = "\n\t\t".join(lines)
+            yield f"{count}.{shape}", f"""var selector int32
+
+@pure
+func scan(data byte[], code int32) uint32 {{
+	var sum uint32
+	for i in 0..data.len {{
+		{body}
+		sum = unchecked(sum + uint32(data[index]))
+	}}
+	return sum
+}}
+
+@no_heap
+func main() int32 {{
+	var data byte[8]
+	return int32.wrap(scan(data, selector))
 }}
 """
 
@@ -179,6 +295,9 @@ def compare_programs(args, work, rows):
         "guards": guards,
         "relations": relations,
         "switches": switches,
+        "scopes": scopes,
+        "arrays": arrays,
+        "index_joins": index_joins,
     }
     cases = generators[args.only]()
     for name, body in cases:

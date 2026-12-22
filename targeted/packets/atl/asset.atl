@@ -16,7 +16,7 @@ struct record {}
 @meta.attribute(
 	usage: meta.AttributeUsage.field,
 	owner: record,
-	kinds: meta.FieldKinds.int32 | meta.FieldKinds.int64 | meta.FieldKinds.text |
+	kinds: meta.FieldKinds.i32 | meta.FieldKinds.i64 | meta.FieldKinds.text |
 		meta.FieldKinds.boolean | meta.FieldKinds.record,
 )
 struct field {}
@@ -126,7 +126,7 @@ func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, de
 					pos = pos.wrap_add(8)
 				}
 			case meta.Kind.boolean:
-				flag := data[pos]?
+				flag := data.at(pos)?
 				if flag > 1 {
 					return_err CommonError.InvalidValue
 				}
@@ -134,7 +134,7 @@ func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, de
 				pos = pos.wrap_add(1)
 			case meta.Kind.text, meta.Kind.record:
 				if row.kind() == meta.Kind.record {
-					if data[pos]? != 1 {
+					if data.at(pos)? != 1 {
 						return_err CommonError.InvalidValue
 					}
 					pos = pos.wrap_add(1)

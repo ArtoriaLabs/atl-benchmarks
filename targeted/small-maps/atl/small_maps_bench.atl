@@ -32,7 +32,7 @@ func measure<const N usize>(@borrow_mut b testing.B, n, rounds int64) Result {
 	scoped label := f"n{n}"?
 	var ids int64[N]
 	for i in int64(0)..n {
-		ids[i]? = i.wrap_mul(32771)
+		ids.set(i, i.wrap_mul(32771))?
 	}
 	keys := ids.prefix(n)
 	count := n.wrap_mul(rounds)

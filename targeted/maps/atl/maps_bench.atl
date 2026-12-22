@@ -40,7 +40,7 @@ func rotate<K TableKey>(@borrow_mut table Table<K, int64>, outgoing, incoming K[
 		if table.remove(key)? {
 			removed = removed.wrap_add(1)
 		}
-		table[incoming[i]?]? = i
+		table[incoming.at(i)?]? = i
 	}
 	return removed
 }
@@ -111,7 +111,7 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 
 	if n >= 8 {
 		for i in (n >> 3)..n {
-			assert(table.remove(keys[i]?)?)?
+			assert(table.remove(keys.at(i)?)?)?
 		}
 		sum = 0
 		b.start()?
@@ -133,9 +133,9 @@ func ids(@borrow_mut b testing.B, n uint32, builds, scans int64) Result {
 		keys.append_reserved(i.wrap_mul(32771))?
 		state = state.wrap_mul(6364136223846793005).wrap_add(1)
 		j := int64((state >> 32) % uint64(i + 1))
-		temp := keys[j]?
-		keys[j]? = keys[i]?
-		keys[i]? = temp
+		temp := keys.at(j)?
+		keys.set(j, keys.at(i)?)?
+		keys.set(i, temp)?
 	}
 	for key in keys {
 		other.append_reserved(key.wrap_add(1))?

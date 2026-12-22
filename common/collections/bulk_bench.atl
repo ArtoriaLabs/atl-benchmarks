@@ -32,38 +32,38 @@ func measure(@borrow_mut b testing.B, count usize, rounds int64) Result {
 	var sum int64
 	b.start()?
 	for i in int64(0)..rounds {
-		src[0]? = byte.wrap(i)
+		src.set(0, byte.wrap(i))?
 		copy_bytes(dst.view_mut(), src)?
-		sum = sum.wrap_add(dst[0]?)
+		sum = sum.wrap_add(dst.at(0)?)
 	}
 	b.report(label, rounds, sum, "copy")?
 
 	sum = 0
 	b.start()?
 	for i in int64(0)..rounds {
-		src[0]? = byte.wrap(i)
+		src.set(0, byte.wrap(i))?
 		dst.clear()
 		dst.extend(src)?
-		sum = sum.wrap_add(dst[0]?)
+		sum = sum.wrap_add(dst.at(0)?)
 	}
 	b.report(label, rounds, sum, "extend")?
 
 	sum = 0
 	b.start()?
 	for i in int64(0)..rounds {
-		dst[0]? = byte.wrap(i)
+		dst.set(0, byte.wrap(i))?
 		clear_bytes(dst.view_mut())
-		sum = sum.wrap_add(dst[0]?)
+		sum = sum.wrap_add(dst.at(0)?)
 	}
 	b.report(label, rounds, sum, "clear")?
 
 	sum = 0
 	b.start()?
 	for i in int64(0)..rounds {
-		dst[0]? = byte.wrap(i)
+		dst.set(0, byte.wrap(i))?
 		dst.clear()
 		dst.resize(count)?
-		sum = sum.wrap_add(dst[0]?)
+		sum = sum.wrap_add(dst.at(0)?)
 	}
 	b.report(label, rounds, sum, "resize")?
 }

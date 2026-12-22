@@ -45,7 +45,7 @@ func write_numbers(@borrow_mut b testing.B) Result {
 	row := binary.decode<Counters>(wire)?
 	for b.loop() {
 		scoped data := binary.encode(row)?
-		last := data[31]?
+		last := data.at(31)?
 		b.checksum = unchecked(b.checksum + data.len + last)
 	}
 }

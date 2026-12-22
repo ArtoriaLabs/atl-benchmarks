@@ -13,7 +13,7 @@ const (
 
 // Comment padding varies file size independently of declaration count.
 func leaf(path Path, id int64, padding string) Result {
-	length := lengths[id % lengths.len]?
+	length := lengths.at(id % lengths.len)?
 	scoped code := f"@pure\nfunc value() int64 {{\n    return {id}\n}}\n//"?
 	fill := padding.prefix(length.wrap_sub(code.len))
 	return path.write_text(f"{code}{fill}"?)

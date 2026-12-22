@@ -207,7 +207,7 @@ func stream(source string[], weighted bool) Result<List<@owned string>> {
 				at = (r / 100).try_mod(source.len)?
 			}
 		}
-		keys.append_reserved((source[at]?).clone()?)?
+		keys.append_reserved((source.at(at)?).clone()?)?
 	}
 	return keys
 }

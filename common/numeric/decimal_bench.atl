@@ -39,7 +39,7 @@ func digits(@borrow_mut b testing.B) Result {
 			value = unchecked(value * 6364136223846793005 + 1442695040888963407)
 			first := decimal_start(buffer, value, false)
 			leading := buffer.get(first) ?? 0
-			last := buffer[20]?
+			last := buffer[20]
 			sum = unchecked(sum + int64(first) + int64(leading) + int64(last))
 		}
 	}

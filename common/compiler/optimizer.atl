@@ -127,7 +127,7 @@ func amplify(@borrow_mut values float32[2048], factor float32) {
 @no_heap
 func integrate_step(@borrow_mut positions float32[2048], velocity float32[2048], dt float32) Result {
 	for i in int64(0)..2048 {
-		positions[i]? = positions[i]? + velocity[i]? * dt
+		positions[i] = positions[i] + velocity[i] * dt
 	}
 }
 
@@ -158,7 +158,7 @@ func tint(@borrow_mut values byte[2048], mask byte) {
 @pure
 func dot(@borrow left, right float32[2048], seed float32) Result<float32> {
 	for i in int64(0)..2048 {
-		seed = seed + left[i]? * right[i]?
+		seed = seed + left[i] * right[i]
 	}
 	return seed
 }
@@ -198,10 +198,10 @@ func vectors(@borrow_mut b testing.B) Result {
 	var counts uint32[2048]
 	var pixels byte[2048]
 	for i in int64(0)..2048 {
-		position[i]? = float32(i.wrap_add(3))
-		velocity[i]? = float32(i & 15)
-		counts[i]? = uint32.wrap(i).wrap_mul(2654435761)
-		pixels[i]? = byte.wrap(i)
+		position[i] = float32(i.wrap_add(3))
+		velocity[i] = float32(i & 15)
+		counts[i] = uint32.wrap(i).wrap_mul(2654435761)
+		pixels[i] = byte.wrap(i)
 	}
 	b.start()?
 	for i in int64(0)..1024 {
@@ -340,8 +340,8 @@ func products(@borrow_mut b testing.B) Result {
 	var words uint32[2048]
 	var pixels byte[2048]
 	for i in int64(0)..2048 {
-		words[i]? = uint32.wrap(i).wrap_mul(0x7fb5d329).wrap_sub(11)
-		pixels[i]? = byte.wrap(i.wrap_mul(53).wrap_add(41))
+		words[i] = uint32.wrap(i).wrap_mul(0x7fb5d329).wrap_sub(11)
+		pixels[i] = byte.wrap(i.wrap_mul(53).wrap_add(41))
 	}
 	b.start()?
 	for i in uint32(0)..1024 {

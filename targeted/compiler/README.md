@@ -55,6 +55,27 @@ one unrelated declaration per call. Load and parse medians in ms over
 | 256 | 50.41 | 1.85 | 1.65 |
 | 1,024 | 697.26 | 2.94 | 2.61 |
 
+`--only scopes` checks nested type lookup across siblings of one owner
+and across separate owners declaring the same child name. Medians over
+17 pairs, comparing a file scan per lookup with indexed enclosing scopes.
+
+| Nested types | Siblings, load + parse ms | Separate owners, load + parse ms |
+| ---: | ---: | ---: |
+| 64 | 0.95 → 0.76 | 0.83 → 0.77 |
+| 256 | 4.54 → 1.29 | 1.90 → 1.37 |
+| 1,024 | 53.89 → 3.82 | 12.85 → 4.12 |
+
+`--only arrays` varies the number of distinct fixed extents at a constant
+number of uses. Median type resolution over 16 pairs, comparing per-element
+chains with a hash index. On the same pinned compiler sources, median O2
+self-compilation took 970 → 953 ms, within run-to-run variation.
+
+| Type uses | One extent, ms | Distinct extents, ms |
+| ---: | ---: | ---: |
+| 256 | 0.47 → 0.46 | 0.73 → 0.49 |
+| 1,024 | 1.56 → 1.66 | 5.68 → 1.85 |
+| 4,096 | 6.66 → 6.61 | 76.42 → 6.85 |
+
 `--only switches` compares linear checking and text comparisons with
 indexed checking and shared dispatch. Medians over 23 pairs at 1,024 arms.
 Object size includes the lookup data.
@@ -289,6 +310,8 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --on
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only aliases --atl-only --samples 12 --out .local-build/perf/aliases.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only sdk --atl-only --samples 17 --out .local-build/perf/sdk.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only receivers --atl-only --samples 11 --out .local-build/perf/receivers.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only scopes --atl-only --samples 17 --out .local-build/perf/scopes.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only arrays --atl-only --samples 16 --out .local-build/perf/arrays.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only relations --atl-only --samples 13 --out .local-build/perf/relations.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only guards --atl-only --samples 15 --out .local-build/perf/guards.json
