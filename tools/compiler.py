@@ -174,7 +174,9 @@ def main():
     args = parser.parse_args()
     if args.darling and args.only not in ("self", "macros"):
         parser.error("select --only self or --only macros with --darling")
-    if args.baseline and not args.fixture and args.only not in (*CONSTRAINT_TOPICS, *TOPICS):
+    if args.baseline and not args.fixture and args.only not in (*CONSTRAINT_TOPICS, *TOPICS) and not (
+        args.only == "macros" and args.skip_meter
+    ):
         parser.error("--baseline needs --fixture")
     comparisons = Comparisons(args, __file__, Target(args.darling))
     rows = defaultdict(list)

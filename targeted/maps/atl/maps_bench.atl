@@ -12,9 +12,10 @@ from std.collections.map import Map as Table
 #endif
 from std.collections.string_table import StringTable
 import std.testing
-from std.generics import Hashable, Default
+from std.collections.constraints import DefaultSlot
+from std.generics import Hashable
 
-@private type TableKey = Hashable & Default
+@private type TableKey = Hashable & DefaultSlot
 
 func construct<K TableKey>(keys K[], reserve usize) Result<int64> {
 	scoped table := Table<K, int64>.new(reserve)?
@@ -27,7 +28,8 @@ func construct<K TableKey>(keys K[], reserve usize) Result<int64> {
 func build<K TableKey>(keys K[], repeat int64, reserve usize) Result<int64> {
 	var total int64
 	for pass in int64(0)..repeat {
-		total = total.wrap_add(construct<K>(keys, reserve)?)
+		size := construct<K>(keys, reserve)?
+		total = unchecked(total + size)
 	}
 	return total
 }
@@ -38,7 +40,7 @@ func rotate<K TableKey>(@borrow_mut table Table<K, int64>, outgoing, incoming K[
 	var removed int64
 	for i, key in outgoing {
 		if table.remove(key)? {
-			removed = removed.wrap_add(1)
+			unchecked(removed++)
 		}
 		table[incoming.at(i)?]? = i
 	}
@@ -47,8 +49,8 @@ func rotate<K TableKey>(@borrow_mut table Table<K, int64>, outgoing, incoming K[
 
 func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], builds, scans int64) Result {
 	var n int64 = keys.len
-	count := n.wrap_mul(scans)
-	inserts := n.wrap_mul(builds)
+	count := unchecked(n * scans)
+	inserts := unchecked(n * builds)
 	b.start()?
 	filled := build<K>(keys, builds, keys.len)?
 	b.report(label, inserts, filled, "reserved")?
@@ -64,7 +66,8 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 	b.start()?
 	for pass in int64(0)..scans {
 		for key in keys {
-			sum = sum.wrap_add(table[key]?)
+			value := table[key]?
+			sum = unchecked(sum + value)
 		}
 	}
 	b.report(label, count, sum, "hit")?
@@ -74,7 +77,7 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 	for pass in int64(0)..scans {
 		for key in other {
 			if table.find(key)? == null {
-				absent = absent.wrap_add(1)
+				unchecked(absent++)
 			}
 		}
 	}
@@ -83,7 +86,7 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 	b.start()?
 	for pass in int64(0)..scans {
 		for i, key in keys {
-			table[key]? = int64(i).wrap_add(pass)
+			table[key]? = unchecked(int64(i) + pass)
 		}
 	}
 	b.report(label, count, int64.try_from(table.len())?, "update")?
@@ -92,7 +95,7 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 	b.start()?
 	for pass in int64(0)..scans {
 		for value in table {
-			sum = sum.wrap_add(value)
+			sum = unchecked(sum + value)
 		}
 	}
 	b.report(label, count, sum, "iterate")?
@@ -100,27 +103,28 @@ func probe<K TableKey>(@borrow_mut b testing.B, label string, keys, other K[], b
 	var removed int64
 	b.start()?
 	for pass in int64(0)..builds {
-		removed = removed.wrap_add(rotate<K>(table, keys, other)?)
-		removed = removed.wrap_add(rotate<K>(table, other, keys)?)
+		outward := rotate<K>(table, keys, other)?
+		inward := rotate<K>(table, other, keys)?
+		removed = unchecked(removed + outward + inward)
 	}
-	b.report(label, inserts.wrap_mul(2), removed, "churn")?
-	assert(removed == inserts.wrap_mul(2) && table.len() == keys.len)?
+	b.report(label, unchecked(inserts * 2), removed, "churn")?
+	assert(removed == unchecked(inserts * 2) && table.len() == keys.len)?
 	for i, key in keys {
 		assert(table[key]? == i)?
 	}
 
 	if n >= 8 {
-		for i in (n >> 3)..n {
-			assert(table.remove(keys.at(i)?)?)?
+		for i in (keys.len >> 3)..keys.len {
+			assert(table.remove(keys[i])?)?
 		}
 		sum = 0
 		b.start()?
 		for pass in int64(0)..scans {
 			for value in table {
-				sum = sum.wrap_add(value)
+				sum = unchecked(sum + value)
 			}
 		}
-		b.report(label, (n >> 3).wrap_mul(scans), sum, "sparse")?
+		b.report(label, unchecked((n >> 3) * scans), sum, "sparse")?
 	}
 }
 
@@ -130,15 +134,15 @@ func ids(@borrow_mut b testing.B, n uint32, builds, scans int64) Result {
 	scoped other := List<int64>.new(n)?
 	var state uint64 = 125692
 	for i in int64(0)..n {
-		keys.append_reserved(i.wrap_mul(32771))?
-		state = state.wrap_mul(6364136223846793005).wrap_add(1)
+		keys.append_reserved(i * 32771)?
+		state = unchecked(state * 6364136223846793005 + 1)
 		j := int64((state >> 32) % uint64(i + 1))
 		temp := keys.at(j)?
 		keys.set(j, keys.at(i)?)?
 		keys.set(i, temp)?
 	}
 	for key in keys {
-		other.append_reserved(key.wrap_add(1))?
+		other.append_reserved(unchecked(key + 1))?
 	}
 	probe<int64>(b, f"id{n}"?, keys.view(), other.view(), builds, scans)?
 }
@@ -150,9 +154,9 @@ func random_keys(@borrow_mut b testing.B, n uint32, builds, scans int64) Result 
 	scoped other := List<int64>.new(n)?
 	var state uint64 = 125692
 	for i in int64(0)..n {
-		state = state.wrap_mul(6364136223846793005).wrap_add(1)
+		state = unchecked(state * 6364136223846793005 + 1)
 		keys.append_reserved(int64.wrap(state))?
-		state = state.wrap_mul(6364136223846793005).wrap_add(1)
+		state = unchecked(state * 6364136223846793005 + 1)
 		other.append_reserved(int64.wrap(state))?
 	}
 	probe<int64>(b, "random", keys.view(), other.view(), builds, scans)?
@@ -162,7 +166,8 @@ func intern(names string[]) Result<int64> {
 	scoped pool := StringTable<int64>.new()?
 	var sum int64
 	for i, key in names {
-		sum = sum.wrap_add(int64.wrap(pool.intern(key, i)?))
+		id := pool.intern(key, i)?
+		sum = unchecked(sum + int64.wrap(id))
 	}
 	return sum
 }
@@ -179,9 +184,10 @@ func strings(@borrow_mut b testing.B, n uint32, builds, scans int64) Result {
 	b.start()?
 	var sum int64
 	for pass in int64(0)..builds {
-		sum = sum.wrap_add(intern(names.view())?)
+		value := intern(names.view())?
+		sum = unchecked(sum + value)
 	}
-	b.report("intern", int64(n).wrap_mul(builds), sum, "grow")?
+	b.report("intern", unchecked(int64(n) * builds), sum, "grow")?
 	scoped index := StringTable<int64>.new()?
 	for i, key in names {
 		_ = index.intern(key, i)?
@@ -190,24 +196,25 @@ func strings(@borrow_mut b testing.B, n uint32, builds, scans int64) Result {
 	b.start()?
 	for pass in int64(0)..scans {
 		for key in names {
-			sum = sum.wrap_add(int64.wrap(index.find(key)?))
+			id := index.find(key)?
+			sum = unchecked(sum + int64.wrap(id))
 		}
 	}
-	b.report("intern", int64(n).wrap_mul(scans), sum, "hit")?
+	b.report("intern", unchecked(int64(n) * scans), sum, "hit")?
 
 	var missed int64
 	b.start()?
 	for pass in int64(0)..scans {
 		for key in other {
 			if index.find(key)? == 0 {
-				missed = missed.wrap_add(1)
+				unchecked(missed++)
 			}
 		}
 	}
-	b.report("intern", int64(n).wrap_mul(scans), missed, "miss")?
+	b.report("intern", unchecked(int64(n) * scans), missed, "miss")?
 	for i, key in names {
 		id := index.find(key)?
-		assert(id == i.wrap_add(1) && index.key(id)? == key && index.value(id)? == i)?
+		assert(id == i + 1 && index.key(id)? == key && index.value(id)? == i)?
 	}
 }
 
@@ -223,4 +230,4 @@ func maps(@borrow_mut b testing.B) Result {
 }
 
 @bench
-func paths(@borrow_mut b testing.B) Result => strings(b, 12288, 4, 16)?
+func paths(@borrow_mut b testing.B) Result => strings(b, 12288, 4, 16)

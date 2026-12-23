@@ -1,5 +1,20 @@
 # Mutable maps
 
+## Source-defined byte masks
+
+Windows AMD64, 15 paired ATL runs at `-O1`. From the compiler's fixed
+16-byte methods to ordinary array methods and proven indexing in
+`FlatMap`. Median ns/op, checksums matched, no allocations on lookups
+or updates.
+
+| Keys | Hit | Miss | Update | Grow | Churn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Random | 13.76 → 14.06 | 8.93 → 8.71 | 16.99 → 15.13 | 48.60 → 46.15 | 50.24 → 47.56 |
+| Shuffled | 13.49 → 13.62 | 5.25 → 5.55 | 15.83 → 14.16 | 47.77 → 45.01 | 48.68 → 46.91 |
+| Text | 43.73 → 42.12 | 23.11 → 22.82 | 45.79 → 44.04 | 148.68 → 154.47 | 151.69 → 145.97 |
+
+## Cross-language comparison
+
 Median ns/op.
 Both hosts show **Map / GroupedMap / FlatMap / Go map / Rust HashMap**.
 Thirty Windows samples and 20 Linux samples.

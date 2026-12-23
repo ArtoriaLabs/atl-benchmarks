@@ -27,13 +27,13 @@ func main() int32 {
 	}
 }
 
-func check_all() Result<int64, Error> {
+func check_all() Result<usize, Error> {
 	scoped data := Path("wire.bin").read_text()?
-	var pos int64
+	var pos usize
 	for i, entry in messages {
-		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
+		assert(usize(entry.metadata.id) == unchecked(i + 1000))?
 		for pass in 0..2 {
-			size := int64(data.at(pos)?)
+			size := usize(data.at(pos)?)
 			start := checked(pos + 1)?
 			pos = checked(start + size)?
 			payload := data.slice(start, pos)?

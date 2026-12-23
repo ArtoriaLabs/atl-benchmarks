@@ -1,0 +1,65 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+const (
+	batch int64 = 256
+	factor uint64 = 6364136223846793005
+	increment uint64 = 1442695040888963407
+)
+
+@bench
+func high_product(@borrow_mut b testing.B) Result {
+	var value uint64 = 42
+	var sum uint64
+	for b.loop() {
+		for i in 0..batch {
+			value = unchecked(value * factor + increment)
+			sum ^= value.mul_high(factor)
+		}
+	}
+	b.report("high", checked(b.iterations() * batch)?, int64.wrap(sum))?
+}
+
+@bench
+func folded_product(@borrow_mut b testing.B) Result {
+	var value uint64 = 42
+	var sum uint64
+	for b.loop() {
+		for i in 0..batch {
+			value = unchecked(value * factor + increment)
+			sum ^= value.mul_fold(factor)
+		}
+	}
+	b.report("fold", checked(b.iterations() * batch)?, int64.wrap(sum))?
+}
+
+@bench
+func full_remainder(@borrow_mut b testing.B) Result {
+	var value uint64 = 42
+	var sum uint64
+	for b.loop() {
+		for i in 0..batch {
+			value = unchecked(value * factor + increment)
+			// Exercise both paths for reducing the high word.
+			modulus := value.rotate_right(17) | 1
+			sum ^= value.try_mul_mod(factor, modulus)?
+		}
+	}
+	b.report("full", checked(b.iterations() * batch)?, int64.wrap(sum))?
+}
+
+@bench
+func narrow_remainder(@borrow_mut b testing.B) Result {
+	var value uint32 = 42
+	var sum uint32
+	for b.loop() {
+		for i in 0..batch {
+			value = unchecked(value * 1664525 + 1013904223)
+			modulus := value.rotate_right(7) | 1
+			sum ^= value.try_mul_mod(1664525, modulus)?
+		}
+	}
+	b.report("narrow", checked(b.iterations() * batch)?, int64(sum))?
+}

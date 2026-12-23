@@ -115,6 +115,12 @@ all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
 
 ## Compiler building itself
 
+Windows AMD64, `-O1`, 12 alternating pairs from `db653390` through the
+array mask and index proof changes. Both compiled the `db653390` sources
+with the unused `raw.compare_mask` declaration removed. Median wall time
+was 670.3 → 669.4 ms, analysis and lowering 321.8 → 320.5 ms, object
+size 3,739,155 → 3,740,403 bytes.
+
 Windows AMD64, ATL-only `-O1`, 12 alternating pairs building `dd39995e`.
 From `56f918ee` to the optional payload and range proof changes, median
 wall time was 666.8 → 652.6 ms, analysis and lowering 313.2 → 307.3 ms,
@@ -303,6 +309,13 @@ consumes the earlier pending local while another remains live.
 | middle | 30.20 | 49.17 | 49.02 | 90.35 |
 
 ## Macro cost
+
+Windows AMD64, 13 alternating pairs from `db653390` through indexed
+parameter binding. Each of 2,048 calls in `wide` has its own 32-parameter
+definition and reads parameters 31, 15 and 0. Median load and parse time
+fell from 47.50 to 34.66 ms and wall time from 96.90 to 83.41 ms. The
+single-parameter case took 23.03 → 23.45 ms to parse. All variants
+produced byte-identical objects within each compiler.
 
 Expand a constant or multiply-add expression 2,048 times. Each variant
 must emit identical release objects. Times cover loading and parsing.

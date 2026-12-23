@@ -47,18 +47,19 @@ CATALOG = """const messages = attributes.records<protocol.packet, pb.protobuf_fi
 func dispatch(data string) Result<int64> {
 	var total int64
 	for i, entry in messages {
-		assert(int64(entry.attribute.id) == i.wrap_add(1000))?
+		assert(usize(entry.metadata.id) == unchecked(i + 1000))?
 		scoped value := pb.decode_dynamic(entry.record, data)?
 		scoped wire := pb.encode_dynamic(value)?
 		assert(wire == data)?
-		total = total.wrap_add(wire.len)
+		total = unchecked(total + int64(wire.len))
 	}
 	return total
 }
 """
 
 
-REPEATED = """func set_number(@borrow_mut view attributes.MutableRecordView<pb.protobuf_field>, number uint64) Result {
+REPEATED = """@no_heap
+func set_number(@borrow_mut view attributes.MutableRecordView<pb.protobuf_field>, number uint64) Result {
 	for field in view.fields() {
 		if field.attribute.number == 1 {
 			field.set_uint64(number)?
@@ -66,7 +67,8 @@ REPEATED = """func set_number(@borrow_mut view attributes.MutableRecordView<pb.p
 	}
 }
 
-func number(view attributes.RecordView<pb.protobuf_field>) Result<uint64> {
+@no_heap
+func read_number(view attributes.RecordView<pb.protobuf_field>) Result<uint64> {
 	for field in view.fields() {
 		if field.attribute.number == 1 {
 			return field.value().as_uint64()
@@ -83,9 +85,9 @@ func write_twice<T Any>(@borrow_mut value T) Result {
 }
 
 func read_twice<T Any>(@borrow value T) Result<uint64> {
-	a := number(attributes.view<pb.protobuf_field>(value))?
-	b := number(attributes.view<pb.protobuf_field>(value))?
-	return a.wrap_add(b)
+	a := read_number(attributes.view<pb.protobuf_field>(value))?
+	b := read_number(attributes.view<pb.protobuf_field>(value))?
+	return unchecked(a + b)
 }
 
 """
@@ -126,19 +128,24 @@ def typed_calls(count, operation="typed"):
 
 @inline
 func observed<T Any>(@borrow value T) Result<@owned string> {
-	calls = calls.wrap_add(1)
+	unchecked(calls++)
 	return pb.encode(value)
 }
 
 """
-    yield "func dispatch(data string) Result<int64> {\n\tvar total int64\n"
+    effect = "@no_heap\n" if operation == "repeated" else ""
+    yield effect + "func dispatch(data string) Result<int64> {\n\tvar total int64\n"
     for start in batches:
-        yield f"\ttotal = total.wrap_add(batch{start}(data)?)\n"
+        yield f"""	{{
+		part := batch{start}(data)?
+		total = unchecked(total + part)
+	}}
+"""
     if operation == "counted":
         yield f"\tassert(calls == {count})?\n"
     yield "\treturn total\n}\n"
     for start in batches:
-        yield f"\nfunc batch{start}(data string) Result<int64> {{\n\tvar total int64\n"
+        yield f"\n{effect}func batch{start}(data string) Result<int64> {{\n\tvar total int64\n"
         for i in range(start, min(count, start + 50)):
             target = f"protocol.Message{i}"
             initial = f"pb.decode<{target}>(data)" if operation in ("typed", "decode") else f"{target}.new()"
@@ -151,11 +158,11 @@ func observed<T Any>(@borrow value T) Result<@owned string> {
                 yield """		write_twice(value)?
 		pair := read_twice(value)?
 		assert(pair == 14 && value.number == 7)?
-		total = total.wrap_add(int64.wrap(pair))
+		total = unchecked(total + int64.wrap(pair))
 """
             elif operation in ("decode", "decode_into"):
                 yield """		assert(value.number == 7 && value.title == "title" && value.values.len == 3)?
-		total = total.wrap_add(int64.wrap(value.number))
+		total = unchecked(total + int64.wrap(value.number))
 """
             else:
                 expected = "data"
@@ -165,7 +172,7 @@ func observed<T Any>(@borrow value T) Result<@owned string> {
                 encode = "observed" if operation == "counted" else "pb.encode"
                 yield f"""		scoped wire := {encode}(value)?
 		assert(wire == {expected})?
-		total = total.wrap_add(wire.len)
+		total = unchecked(total + int64(wire.len))
 """
             yield "\t}\n"
         yield "\treturn total\n}\n"
