@@ -137,6 +137,17 @@ all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
 
 ## Compiler building itself
 
+Windows AMD64, `-O2`, the same 526 ATL source files in every pair.
+Rows are independent alternating runs. Medians include process startup
+for wall time. The first two rows use 15 and 11 pairs respectively,
+the third uses 13.
+
+| Change | Wall ms | Analyze + lower ms | Object bytes |
+| --- | ---: | ---: | ---: |
+| ATL flag methods and bit tests | 1,170 → 1,160 | 818 → 816 | 3,423,039 → 3,422,463 |
+| Byte writers, bounded loops and small transfers | 1,271 → 1,186 | 879 → 832 | 3,422,463 → 3,421,295 |
+| Constant offsets and saved differences | 1,129 → 1,100 | 797 → 772 | 3,421,295 → 3,421,295 |
+
 Windows AMD64, `-O1`, 12 alternating pairs before and after the bitwise
 range and copy forwarding changes, compiling the same `d96b1963` sources.
 Median wall time was 681.3 → 679.9 ms and analysis and lowering took

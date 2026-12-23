@@ -53,6 +53,25 @@ Run `atl bench -verify-ir -O2 -count 9 -raw -time 75ms atl-benchmarks/common/tex
 | Comma separator | 4,770 | 4,283 |
 | UTF-8 scalars | 4,845 | 4,309 |
 
+With the same inputs on Windows AMD64, before and after cursor and
+inlining changes, 15 alternating `-O2` pairs of 13,000 passes gave
+6,059 → 4,012 ns for lines, 7,330 → 3,504 ns for fields, 5,792 → 3,783 ns
+for comma splits and 3,772 → 1,523 ns for scalars.
+
+`atl bench -verify-ir -O2 -raw -n 5500 atl-benchmarks/common/text/parts_bench.atl`
+uses a 352-byte row with 64 nonempty fields and a trailing empty field.
+Median ns over 15 pairs before and after the counting and collection changes.
+The indexed lookup reuses an array built outside the timed loop.
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| Read the second field lazily | 42.3 | 42.8 |
+| Read 64 fields in shuffled order, lazy | 40,875 | 40,594 |
+| Same reads with a saved index | 162 | 161 |
+| Build and destroy the index | 1,820 | 1,584 |
+| Clone all fields into independent strings | 5,381 | 5,039 |
+| Join with a new separator | 2,202 | 1,719 |
+
 `utf8_bench.atl` in the same folder uses the same flags and validates
 4,096 bytes per pass. Median ns on the same host.
 

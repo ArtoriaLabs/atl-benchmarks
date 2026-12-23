@@ -47,6 +47,32 @@ isolates the field layout. Over 23 rotating samples, reading eight adjacent
 numbers took 65.2 → 31.0 ns and writing them took 129.2 → 65.2 ns. Reading
 fields separated by a boolean and an omitted field took 41.7 → 40.2 ns.
 
+## ATL byte buffers
+
+Windows AMD64, `--only codecs --level O2 --atl-only`, 25 alternating
+pairs before and after replacing the raw output writer with `bytes`.
+Median ns/packet. Allocation counts and requested sizes stayed the same.
+
+| Format | Encode | Decode | Encode bytes |
+| --- | ---: | ---: | ---: |
+| JSON | 544.1 → 443.1 | 688.9 → 690.9 | 128 |
+| Protobuf | 230.6 → 219.9 | 273.1 → 285.9 | 64 |
+| Ordered binary | 148.8 → 127.1 | 165.9 → 164.5 | 128 |
+
+For `--only asset` over 21 pairs, encode took 234.2 → 231.8 ns and
+decode took 297.7 → 286.4 ns.
+
+`atl bench -O2 -verify-ir -raw -n 3000 atl-benchmarks/common/encoding/writers_bench.atl`
+exercises mixed widths, ten-byte varints and escaped strings. Median
+ns/encode over 21 pairs with matching checksums.
+
+| Input | Raw writer | Byte buffer |
+| --- | ---: | ---: |
+| Empty Protobuf message | 20.2 | 19.3 |
+| 384 packed integers | 3,261 | 3,043 |
+| Same integers as JSON | 18,474 | 11,566 |
+| Escaped JSON string | 9,055 | 6,671 |
+
 ## External codec experiment
 
 An external ATL package encodes the same 103 bytes as ordered binary.

@@ -1,0 +1,88 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+// 64 nonempty columns and a final empty one. A stride coprime to 64
+// visits every nonempty column once, independent of access order.
+const row = "a,bravo,charlie,delta,"
+
+@bench
+func early_lookup(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	var sum usize
+	for b.loop() {
+		part := text.split(",")[1] ?? ""
+		sum = unchecked(sum + part.len)
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 5))?
+	b.report("lookup.second", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func lazy_access(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	parts := text.split(",")
+	var sum usize
+	for b.loop() {
+		for step in 0..64 {
+			index := (step * 13) & 63
+			part := parts[index] ?? ""
+			sum = unchecked(sum + part.len)
+		}
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 288))?
+	b.report("lookup.lazy64", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func indexed_access(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	scoped parts := text.split(",").to_array()?
+	var sum usize
+	for b.loop() {
+		for step in 0..64 {
+			index := (step * 13) & 63
+			part := parts.get(index) ?? ""
+			sum = unchecked(sum + part.len)
+		}
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 288))?
+	b.report("lookup.indexed64", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func collect(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	var sum usize
+	for b.loop() {
+		scoped parts := text.split(",").to_array()?
+		sum = unchecked(sum + parts.len)
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 65))?
+	b.report("parts.collect", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func detached(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	var sum usize
+	for b.loop() {
+		scoped items := text.split(",").clone()?
+		sum = unchecked(sum + items.len)
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 65))?
+	b.report("parts.clone", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func joined(@borrow_mut b testing.B) Result {
+	scoped text := row.repeat(16)?
+	var sum usize
+	for b.loop() {
+		scoped line := text.split(",").join("/")?
+		sum = unchecked(sum + line.len)
+	}
+	assert(int64.wrap(sum) == unchecked(b.iterations() * 352))?
+	b.report("parts.join", b.iterations(), int64.wrap(sum))?
+}

@@ -26,6 +26,11 @@ The first four rows repeat 15 commands in order. Other rows use 8,192
 inputs and 32 passes. Weighted hits favor build, run, test and check.
 Timed lookup loops have no heap allocations.
 
+Moving the frozen table to an ATL struct kept these loops allocation-free.
+Windows AMD64, 31 alternating ATL pairs, median ns/lookup before → after.
+Fixed commands 2.36 → 2.35, membership 1.79 → 1.78, integer table
+1.04 → 1.03, shared prefix 1.49 → 1.50.
+
 ## Switch expressions
 
 Windows AMD64, ATL only, 31 paired samples of the same expression-bodied

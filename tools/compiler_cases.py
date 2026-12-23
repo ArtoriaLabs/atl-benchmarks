@@ -8,7 +8,8 @@ import re
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "conversions", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins", "returns")
+TOPICS = ("sdk", "conversions", "receivers", "guards", "relations", "switches", "scopes",
+          "arrays", "index_joins", "offsets", "returns")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -280,6 +281,48 @@ func main() int32 => int32.wrap(read(storage, first))
 """
 
 
+def offsets():
+    # Keep all bounds live at once. A linear search of every edge incident
+    # on the shared length for every access would make this quadratic.
+    for count in (64, 256, 1024):
+        fields = [f"start{i}" for i in range(count)]
+        for shape in ("direct", "saved", "window"):
+            guards = []
+            reads = []
+            for i, field in enumerate(fields):
+                start = f"positions.{field}"
+                if shape == "direct":
+                    guard = f"{start} >= data.len || {start} + 2 >= data.len"
+                else:
+                    guards.append(f"if {start} >= data.len {{\n\t\treturn 0\n\t}}")
+                    guards.append(f"left{i} := data.len - {start}")
+                    guard = f"left{i} < 3"
+                guards.append(f"if {guard} {{\n\t\treturn 0\n\t}}")
+                if shape == "window":
+                    reads.append(f"@borrow part{i} := data[{start}..{start} + 3]")
+                    access = f"part{i}[2]"
+                else:
+                    access = f"data[{start} + 2]"
+                reads.append(f"total = unchecked(total + uint32({access}))")
+            body = "\n\t".join([*guards, "var total uint32", *reads])
+            yield f"{count}.{shape}", f"""struct Positions {{
+	var {", ".join(fields)} usize
+}}
+
+@pure
+func scan(data byte[], positions Positions) uint32 {{
+	{body}
+	return total
+}}
+
+var offsets Positions
+var storage byte[128]
+
+@no_heap
+func main() int32 => int32.wrap(scan(storage, offsets))
+"""
+
+
 def ordered_guards(pairs, indent):
     return "".join(f"{indent}if this.{a} > this.{b} {{\n{indent}\treturn 0\n{indent}}}\n"
                    for a, b in pairs)
@@ -398,6 +441,7 @@ def compare_programs(args, work, rows):
         "scopes": scopes,
         "arrays": arrays,
         "index_joins": index_joins,
+        "offsets": offsets,
         "returns": returned_indices,
     }
     cases = generators[args.only]()

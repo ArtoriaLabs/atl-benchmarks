@@ -1,0 +1,67 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.encoding.json
+import std.encoding.protobuf as pb
+import std.testing
+
+@pb.protobuf_message
+struct Sample {
+	@pb.protobuf_field(number: 1)
+	var id uint64
+	@pb.protobuf_field(number: 2)
+	var readings List<int64>
+}
+
+@private
+func measurements() Result<Sample> {
+	pending sample := Sample.new()?
+	sample.id = 1001
+	// Short values, full-width positive integers and ten-byte varints.
+	for i in int64(0)..128 {
+		sample.readings.append(i)?
+		sample.readings.append(9223372036854775807 - i)?
+		sample.readings.append(-9223372036854775808 + i)?
+	}
+	return sample
+}
+
+@bench
+func default_message(@borrow_mut b testing.B) Result {
+	scoped sample := Sample.new()?
+	for b.loop() {
+		scoped output := pb.encode(sample)?
+		assert(output.len == 0)?
+		b.checksum = unchecked(b.checksum + 1)
+	}
+}
+
+@bench
+func packed_integers(@borrow_mut b testing.B) Result {
+	scoped sample := measurements()?
+	for b.loop() {
+		scoped output := pb.encode(sample)?
+		inside := output.at(123)?
+		b.checksum = unchecked(b.checksum + int64.wrap(output.len) + inside)
+	}
+}
+
+@bench
+func decimal_integers(@borrow_mut b testing.B) Result {
+	scoped sample := measurements()?
+	for b.loop() {
+		scoped output := json.encode(sample.readings)?
+		inside := output.at(123)?
+		b.checksum = unchecked(b.checksum + int64.wrap(output.len) + inside)
+	}
+}
+
+@bench
+func escaped_text(@borrow_mut b testing.B) Result {
+	scoped text := "scene\t\"label\"\npath\\\x01".repeat(64)?
+	for b.loop() {
+		scoped output := json.encode(text)?
+		inside := output.at(123)?
+		b.checksum = unchecked(b.checksum + int64.wrap(output.len) + inside)
+	}
+}
