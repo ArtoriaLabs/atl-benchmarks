@@ -8,7 +8,7 @@ import re
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins", "returns")
+TOPICS = ("sdk", "conversions", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins", "returns")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -20,6 +20,10 @@ def members():
         "plain": "unchecked(a + b)",
         "method": "Multiplier{}.product(a, b)",
         "integer": "a.wrap_add(b)",
+        "wrap": "int32.wrap(unchecked(int64(a) * 11))",
+        "rotate": "a.rotate_left(b)",
+        "scan": "a.leading_zeros()",
+        "reverse": "a.swap_bytes()",
         "float": "int32.wrap(float32(1.5).bits())",
         "length": 'int32.wrap("abc".len)',
     }
@@ -36,6 +40,49 @@ def members():
 
 @no_heap
 func main() int32 => {expr}
+"""
+    yield "try_from", """var raw int64
+
+@no_heap
+func main() int32 {
+	result := int32.try_from(raw)
+	if result is Result.Err(_) {
+		return -1
+	}
+	return result.value
+}
+"""
+
+
+def conversions():
+    # Each static call has the same signature but a distinct, dynamic
+    # argument. The direct expression is the equivalent method body.
+    forms = {
+        "unchecked": "unchecked(int32(value ^ {i}))",
+        "wrap": "int32.wrap(value ^ {i})",
+        "checked": "checked(int32(value ^ {i}))?",
+        "try_from": "int32.try_from(value ^ {i})?",
+    }
+    for count in (64, 256, 1024):
+        for name, form in forms.items():
+            calls = "".join(f"\tword = {form.format(i=i)}\n\ttotal = unchecked(total + word)\n"
+                            for i in range(1, count + 1))
+            yield f"{count}.{name}", f"""var input int64
+
+@pure
+func accumulate(value int64) Result<int32> {{
+	var total, word int32
+{calls}	return total
+}}
+
+@no_heap
+func main() int32 {{
+	result := accumulate(input)
+	if result is Result.Err(_) {{
+		return -1
+	}}
+	return result.value
+}}
 """
 
 
@@ -343,6 +390,7 @@ def compare_programs(args, work, rows):
     sources = []
     generators = {
         "sdk": members,
+        "conversions": conversions,
         "receivers": receivers,
         "guards": guards,
         "relations": relations,
@@ -369,7 +417,9 @@ def compare_programs(args, work, rows):
                 rows[key + ".object_bytes"].append(obj.stat().st_size)
                 for phase, us in phase_times(log).items():
                     rows[f"{key}.{phase.strip()}_ms"].append(us / 1000)
-                for stat in ("source files", "generic function instances", "SSA values",
-                             "redundant bounds checks", "program code"):
+                for stat in ("source files", "generic function instances", "generic proof instances",
+                             "generic signature instances", "SSA values", "redundant bounds checks", "program code"):
                     value = re.search(rf"^{stat} (\d+)", log, re.MULTILINE)
+                    if not value and stat in ("generic proof instances", "generic signature instances"):
+                        continue
                     rows[f"{key}.{stat}"].append(int(value.group(1)))

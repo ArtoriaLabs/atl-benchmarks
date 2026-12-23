@@ -1,0 +1,56 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+const (
+	words int64 = 256
+	seed uint64 = 0x91e1_0da5_c79e_7b1d
+	stride uint64 = 0x9e37_79b9_7f4a_7c15
+)
+
+@bench
+func fixed_rotation(@borrow_mut b testing.B) Result {
+	value := seed
+	for b.loop() {
+		for i in 0..words {
+			value = unchecked(value.rotate_left(13) + stride)
+		}
+	}
+	b.report("fixed", checked(b.iterations() * words)?, int64.wrap(value))?
+}
+
+@bench
+func variable_rotation(@borrow_mut b testing.B) Result {
+	value := seed
+	for b.loop() {
+		for i in 0..words {
+			value = unchecked(value.rotate_right(value) + stride)
+		}
+	}
+	b.report("variable", checked(b.iterations() * words)?, int64.wrap(value))?
+}
+
+@bench
+func byte_order(@borrow_mut b testing.B) Result {
+	value := seed
+	for b.loop() {
+		for i in 0..words {
+			value = unchecked(value.swap_bytes() + stride)
+		}
+	}
+	b.report("reverse", checked(b.iterations() * words)?, int64.wrap(value))?
+}
+
+@bench
+func bit_positions(@borrow_mut b testing.B) Result {
+	value := seed
+	var sum uint64
+	for b.loop() {
+		for i in 0..words {
+			value = unchecked(value + stride)
+			sum = unchecked(sum + value.leading_zeros() + value.trailing_zeros())
+		}
+	}
+	b.report("positions", checked(b.iterations() * words)?, int64.wrap(sum))?
+}

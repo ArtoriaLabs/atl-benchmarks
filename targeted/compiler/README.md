@@ -45,6 +45,13 @@ include the application file. Each method uses its ATL definition.
 | `float32(1.5).bits()` | 36 → 5 | 41 → 1 | 15.69 → 9.44 |
 | `"abc".len` | 29 → 3 | 41 → 0 | 14.91 → 9.11 |
 
+Moving integer bit operations from built-ins to ATL loads one additional
+source file (2 → 3). In 21 `--only sdk` pairs, median ms for rotate, scan
+and reverse went from 9.71 → 10.48, 9.56 → 10.79 and 9.13 → 10.38.
+Program code stayed at 54, 54 and 38 bytes. Compiling the same compiler
+source against each SDK at `-O1` took 749.22 → 758.01 ms over 15 pairs,
+including 377.19 → 384.58 ms for analysis and lowering.
+
 `--only receivers` repeats a static call through a 64-link alias alongside
 one unrelated declaration per call. Load and parse medians in ms over
 11 pairs. The control spells `int32` directly in the same workload.

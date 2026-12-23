@@ -84,6 +84,19 @@ with `get_le` and range proofs. All table checksums matched.
 | Table hash, 128–143 B | 21.09 | 19.76 |
 | Table hash, 4096–4111 B | 501 | 488 |
 
+## Integer bit operations
+
+Run `atl bench -O2 -count 21 -raw -n 104000 atl-benchmarks/common/numeric/bits_bench.atl`.
+Windows AMD64, median ns per 64-bit word over 21 alternating pairs,
+26,624,000 words per sample. All checksums matched.
+
+| Work per word | -O1 built-in | -O1 ATL | -O2 built-in | -O2 ATL |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed rotation | 0.976 | 0.976 | 0.974 | 0.978 |
+| Variable rotation | 1.041 | 1.042 | 1.053 | 1.046 |
+| Byte reversal | 1.170 | 1.157 | 1.161 | 1.161 |
+| Leading and trailing zero counts | 1.693 | 1.671 | 1.543 | 1.536 |
+
 ## Unsigned products
 
 Run `atl bench -O2 -count 21 -raw -n 52000 atl-benchmarks/common/numeric/products_bench.atl`.
