@@ -84,6 +84,20 @@ with `get_le` and range proofs. All table checksums matched.
 | Table hash, 128–143 B | 21.09 | 19.76 |
 | Table hash, 4096–4111 B | 501 | 488 |
 
+## Unsigned products
+
+Run `atl bench -O2 -count 21 -raw -n 52000 atl-benchmarks/common/numeric/products_bench.atl`.
+Windows AMD64, median ns/op over 21 alternating pairs after warmup.
+Each sample contains 13,312,000 inputs. The two builds returned identical
+checksums. The 64-bit modulus varies across both high-word reduction paths.
+
+| Work per input | -O1 built-in | -O1 ATL | -O2 built-in | -O2 ATL |
+| --- | ---: | ---: | ---: | ---: |
+| High 64 bits | 1.795 | 1.480 | 1.480 | 1.477 |
+| XOR both halves | 1.784 | 1.467 | 1.470 | 1.471 |
+| 64-bit modular product | 3.551 | 3.829 | 3.562 | 3.633 |
+| 32-bit modular product | 2.384 | 2.375 | 2.376 | 2.362 |
+
 ## Integer formatting
 
 Run `atl bench -O2 -count 9 -raw -n 14000 atl-benchmarks/common/numeric/decimal_bench.atl`.

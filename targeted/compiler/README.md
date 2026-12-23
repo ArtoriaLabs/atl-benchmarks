@@ -96,6 +96,21 @@ deduplicating joins, 13 pairs.
 | Branches | 0.69 → 0.64 | 2.90 → 1.74 | 23.94 → 5.21 |
 | Join | 1.19 → 1.00 | 5.53 → 3.08 | 53.45 → 11.84 |
 
+`--only returns` keeps all indices live until the last lookup, then reads
+each element with brackets. Windows AMD64, 12 alternating pairs, `4230a711`
+→ staged postconditions, indexed write checks and grouped liveness.
+Times are median wall ms including process startup. Both builds produced
+the same object sizes and SSA value counts.
+
+| Live indices | 64 | 256 | 1,024 | 3,072 |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 12.79 → 13.38 | 19.39 → 16.92 | 57.71 → 32.83 | 299.05 → 78.73 |
+| Fallible | 13.62 → 13.87 | 24.08 → 20.37 | 111.95 → 48.20 | 731.59 → 133.48 |
+
+At 3,072 fallible calls, analysis and lowering took 645.82 → 100.38 ms
+and register allocation took 54.44 → 2.88 ms. Compiling the compiler
+itself at `d96b1963`, `-O1`, took 702 → 711 ms over 13 pairs.
+
 `--only index_joins` tests a final bracket read after choosing a forward or
 reverse index. Analysis and lowering in ms before and after reusing shared
 proofs, 10 alternating pairs on Windows AMD64. All cases emitted the same
@@ -114,6 +129,11 @@ fell from 75.31 to 64.27 ms. Sibling branches each one byte short kept
 all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
 
 ## Compiler building itself
+
+Windows AMD64, `-O1`, 12 alternating pairs before and after the bitwise
+range and copy forwarding changes, compiling the same `d96b1963` sources.
+Median wall time was 681.3 → 679.9 ms and analysis and lowering took
+329.3 → 325.0 ms. Object size was 3,736,445 → 3,708,901 bytes.
 
 Windows AMD64, `-O1`, 12 alternating pairs from `db653390` through the
 array mask and index proof changes. Both compiled the `db653390` sources
@@ -344,6 +364,7 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --on
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only arrays --atl-only --samples 16 --out .local-build/perf/arrays.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only relations --atl-only --samples 13 --out .local-build/perf/relations.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only returns --atl-only --samples 12 --out .local-build/perf/returns.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only guards --atl-only --samples 15 --out .local-build/perf/guards.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json

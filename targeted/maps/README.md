@@ -1,5 +1,23 @@
 # Mutable maps
 
+## Index growth and probing
+
+Windows AMD64, `-O1`, 17 alternating ATL pairs. Before map growth changes
+→ checked power-of-two sizing, returned probe bounds and single-pass
+displacement counting. Median ns/op for random integer keys.
+
+| Operation | Map | GroupedMap | FlatMap |
+| --- | ---: | ---: | ---: |
+| Grow | 46.31 → 42.34 | 42.97 → 39.27 | 44.99 → 42.24 |
+| Hit | 15.54 → 14.72 | 10.86 → 9.99 | 13.75 → 13.89 |
+| Miss | 29.05 → 27.70 | 16.19 → 14.73 | 8.49 → 8.47 |
+| Update | 16.32 → 15.71 | 17.01 → 15.85 | 14.45 → 14.31 |
+| Churn | 126.07 → 124.50 | 99.51 → 91.72 | 46.49 → 44.74 |
+
+StringTable dropped the redundant hash in each entry. In the Map run,
+interning requested 234.94 → 218.95 bytes/key and took 91.05 → 83.19 ns.
+Hits took 43.43 → 44.13 ns and misses 39.36 → 38.95 ns, both allocation-free.
+
 ## Source-defined byte masks
 
 Windows AMD64, 15 paired ATL runs at `-O1`. From the compiler's fixed

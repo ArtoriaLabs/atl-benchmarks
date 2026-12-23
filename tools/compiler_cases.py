@@ -8,7 +8,7 @@ import re
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins")
+TOPICS = ("sdk", "receivers", "guards", "relations", "switches", "scopes", "arrays", "index_joins", "returns")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -284,6 +284,58 @@ func main() int32 => int32.wrap(row.distance())
 """
 
 
+def returned_indices():
+    # Keep every index live. Each call contributes one comparison to
+    # the same endpoint. Access the slots only after the last call.
+    for count in (64, 256, 1024, 3072):
+        for name, result, value, propagate in (
+            ("direct", "usize", "offset & 15", ""),
+            ("fallible", "Result<usize>", "offset", "?"),
+        ):
+            check = ""
+            limit = "16"
+            parameters = "offset usize"
+            arguments = "offset"
+            data = "byte[16]"
+            if propagate:
+                limit = "slots.len"
+                parameters = "slots byte[], offset usize"
+                arguments = "slots, offset"
+                data = "byte[]"
+                check = "\tif offset >= slots.len {\n\t\treturn_err CommonError.Bounds\n\t}\n"
+            calls = "\n".join(f"\ti{i} := locate({arguments}){propagate}" for i in range(count))
+            reads = "\n".join(f"\tsum ^= slots[i{i}]" for i in range(count))
+            imports = "from std.errors import CommonError\n" if propagate else ""
+            yield f"{count}.{name}", f"""from std.contracts import ensures
+{imports}
+@ensures(return < {limit}) @pure
+func locate({parameters}) {result} {{
+{check}	return {value}
+}}
+
+@pure
+func scan(slots {data}, offset usize) Result<byte> {{
+{calls}
+	var sum byte
+{reads}
+	return sum
+}}
+
+var cursor usize
+
+@no_heap
+func main() int32 {{
+	var slots byte[16]
+	value := scan(slots, cursor)
+	if value is Result.Err {{
+		value.ignore_error()
+		return 1
+	}}
+	return int32(value.value)
+}}
+"""
+
+
 def compare_programs(args, work, rows):
     tools = [("current", args.atl)]
     if args.baseline:
@@ -298,6 +350,7 @@ def compare_programs(args, work, rows):
         "scopes": scopes,
         "arrays": arrays,
         "index_joins": index_joins,
+        "returns": returned_indices,
     }
     cases = generators[args.only]()
     for name, body in cases:
