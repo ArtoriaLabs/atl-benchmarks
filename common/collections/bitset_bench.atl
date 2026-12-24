@@ -1,0 +1,96 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Compare identical ascending scans over a fixed domain. The word loop
+// is the inlined algorithm used for comparison with the library cursor.
+
+from std.collections.bitset import BitSet
+from std.contracts import requires
+from std.memory.layout import size_of
+import std.testing
+
+const word_bits usize = size_of<usize>() * 8
+const domain usize = 262144
+const scans usize = 32
+
+@pure
+func scan_flags(flags bool[], salt usize) usize {
+	var sum usize
+	for id, present in flags {
+		if present {
+			sum = unchecked(sum + (id ^ salt))
+		}
+	}
+	return sum
+}
+
+@pure
+func scan_words(words usize[], salt usize) usize {
+	var sum usize
+	for i, word in words {
+		bits := word
+		for bits != 0 {
+			id := unchecked(i * word_bits + bits.trailing_zeros())
+			sum = unchecked(sum + (id ^ salt))
+			bits &= unchecked(bits - 1)
+		}
+	}
+	return sum
+}
+
+@pure
+func scan_set(active BitSet, salt usize) usize {
+	var sum usize
+	for id in active {
+		sum = unchecked(sum + (id ^ salt))
+	}
+	return sum
+}
+
+@requires(spacing > 0)
+func measure(@borrow_mut b testing.B, @readonly spacing usize) Result {
+	scoped active := BitSet.new(domain)?
+	scoped flags := List<bool>.new(domain)?
+	scoped words := List<usize>.new(domain / word_bits)?
+	flags.resize(domain)?
+	words.resize(domain / word_bits)?
+	for id, (@borrow_mut flag) in flags {
+		if id % spacing != 0 {
+			continue
+		}
+		_ = active.insert(id)?
+		flag = true
+		@borrow_mut word := words.at_mut(id / word_bits)?
+		word |= usize(1) << (id & (word_bits - 1))
+	}
+
+	scoped label := f"stride{spacing}"?
+	var sum usize
+	b.start()?
+	for salt in usize(0)..scans {
+		sum = unchecked(sum + scan_flags(flags.view(), salt))
+	}
+	b.report(label, int64(scans), int64.wrap(sum), "flags")?
+	expected := sum
+	sum = 0
+	b.start()?
+	for salt in usize(0)..scans {
+		sum = unchecked(sum + scan_words(words.view(), salt))
+	}
+	b.report(label, int64(scans), int64.wrap(sum), "words")?
+	assert(sum == expected)?
+	sum = 0
+	b.start()?
+	for salt in usize(0)..scans {
+		sum = unchecked(sum + scan_set(active, salt))
+	}
+	b.report(label, int64(scans), int64.wrap(sum), "bitset")?
+	assert(sum == expected)?
+}
+
+@bench
+func set_iteration(@borrow_mut b testing.B) Result {
+	measure(b, 1)?
+	measure(b, 64)?
+	measure(b, 4096)?
+}

@@ -9,7 +9,7 @@ from measure import ordered, phase_times, run
 
 
 TOPICS = ("sdk", "output", "payloads", "callbacks", "conversions", "receivers", "guards", "relations", "switches", "scopes",
-          "arrays", "index_joins", "offsets", "returns", "reservations", "initializers")
+          "arrays", "index_joins", "offsets", "returns", "reservations", "initializers", "lifetimes")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -89,6 +89,19 @@ def initializers():
             lines.append("}\n\nvar seed int32\n\n@no_heap\nfunc main() int32 {")
             lines.append("\titem := row(seed)\n\treturn item.column0 ^ item.version ^ 1\n}")
             yield f"{count}.{label}", "\n".join(lines) + "\n"
+
+
+def lifetimes():
+    # The final owner is thread-bound. Each list and its parent therefore
+    # lose transferability. Reversing the declarations removes forward edges.
+    for count in (64, 256, 1024):
+        nodes = [f"@transferable\nstruct Node{i} {{ var children List<@owned Node{i + 1}> }}"
+                 for i in range(count)]
+        nodes.append(f"struct Node{count} {{ var data bytes }}")
+        for order, declarations in (("forward", nodes), ("reverse", reversed(nodes))):
+            lines = ["from std.memory.ownership import transferable", *declarations,
+                     "@pure\nfunc main() int32 => 0"]
+            yield f"{count}.{order}", "\n\n".join(lines) + "\n"
 
 
 def callbacks():
@@ -579,6 +592,7 @@ def compare_programs(args, work, rows):
         "payloads": payloads,
         "callbacks": callbacks,
         "initializers": initializers,
+        "lifetimes": lifetimes,
         "reservations": reservations,
         "conversions": conversions,
         "receivers": receivers,

@@ -212,7 +212,27 @@ At 4,096 fields the partial literal produces 37,420 → 41,035 code
 bytes and 16,405 → 0 constant bytes. Both callback cases still emit
 294,966 bytes of code at 4,096 handlers.
 
+### Ownership through forward references
+
+`--only lifetimes` builds a chain of lists ending in a thread-bound
+owner. Windows AMD64, `-O2`, 11 alternating pairs on the same sources.
+Median type resolution in ms, full rescans → worklist.
+
+| Containers | Parent declared first | Child declared first |
+| ---: | ---: | ---: |
+| 64 | 1.74 → 1.57 | 1.47 → 1.57 |
+| 256 | 9.97 → 6.04 | 6.14 → 5.98 |
+| 1,024 | 86.57 → 22.40 | 21.78 → 22.00 |
+
+At 1,024 containers, whole builds took 108.20 → 43.63 ms with the
+parent first and 43.54 → 43.35 ms in reverse order.
+
 ## Compiler building itself
+
+Windows AMD64, `-O1`, separate paired comparisons on the same compiler
+source. Classifying modifiers once reduced median wall time from 835 to
+780 ms (11 pairs). Indexing file boundaries by token reduced it from 849
+to 790 ms (15 pairs). Each comparison produced byte-identical objects.
 
 Windows AMD64, `-O1`, 17 alternating pairs compiling the same 534 files
 before and after compile-time type names and demand-driven boxed payload
@@ -422,6 +442,27 @@ A paired Windows run on the independent case before and after sparse
 join placement produced 1,050,631 → 1,031 candidates, 1,030 retained
 joins and 275.13 → 6.25 ms of SSA construction time (seven pairs).
 
+### Range proofs
+
+Windows AMD64, `-O2`, 18 paired builds with the same inputs and SDK.
+The demand pass starts at guards and comparisons, follows their inputs
+and records visited IDs in a `BitSet`. Warm-up objects matched byte for
+byte. Medians in ms, full inference → demand inference.
+
+| Input | Range proofs | Whole build |
+| --- | ---: | ---: |
+| Independent × 1,024 | 1.320 → 0.824 | 94.30 → 93.40 |
+| Branch × 1,024 | 1.138 → 0.426 | 44.50 → 42.12 |
+| Fan-in × 1,024 | 0.233 → 0.254 | 16.00 → 16.12 |
+| Compiler | 33.433 → 20.814 | 1,205.53 → 1,195.70 |
+
+A separate 18-round comparison held demand inference fixed and varied
+the storage of range facts. The compiler spent 18.59 ms in proofs with
+rows, 18.67 ms with `SoAList` and 19.14 ms with borrowed columns.
+Scattered accesses to several fields favored keeping rows here.
+
+### Constructor cleanup
+
 Constructor cleanup wall ms at `-O1`. Each initializer can fail. `middle`
 consumes the earlier pending local while another remains live.
 
@@ -468,6 +509,7 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --on
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only scopes --atl-only --samples 17 --out .local-build/perf/scopes.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only payloads --atl-only --samples 17 --out .local-build/perf/payloads.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only callbacks --atl-only --samples 13 --out .local-build/perf/callbacks.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only lifetimes --atl-only --samples 11 --out .local-build/perf/lifetimes.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only initializers --atl-only --samples 13 --out .local-build/perf/initializers.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only arrays --atl-only --samples 16 --out .local-build/perf/arrays.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json

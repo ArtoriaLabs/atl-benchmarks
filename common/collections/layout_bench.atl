@@ -1,0 +1,244 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.collections.soa import SoAList, SoASlice
+import std.testing
+
+struct Particle {
+	var x, y, vx, vy, life float32
+	var color uint32
+}
+
+// Handwritten columns are the baseline for layout-aware collections.
+// Setup and allocation are outside every measured loop.
+struct Columns {
+	var x, y, vx, vy, life List<float32>
+	var color List<uint32>
+
+	func resize(count usize) Result {
+		this.x.resize(count)?
+		this.y.resize(count)?
+		this.vx.resize(count)?
+		this.vy.resize(count)?
+		this.life.resize(count)?
+		this.color.resize(count)?
+	}
+}
+
+@no_heap
+func age_rows(@borrow_mut particles Particle[], dt float32) {
+	for @borrow_mut p in particles {
+		p.life -= dt
+	}
+}
+
+@no_heap
+func age_soa(@borrow_mut particles SoASlice<Particle>, dt float32) {
+	for @borrow_mut p in particles {
+		p.life -= dt
+	}
+}
+
+@no_heap
+func age_column(@borrow_mut lives float32[], dt float32) {
+	for @borrow_mut life in lives {
+		life -= dt
+	}
+}
+
+@no_heap
+func step_rows(@borrow_mut particles Particle[], dt float32) {
+	for @borrow_mut p in particles {
+		p.x += p.vx * dt
+	}
+}
+
+@no_heap
+func step_soa(@borrow_mut particles SoASlice<Particle>, dt float32) {
+	for @borrow_mut p in particles {
+		p.x += p.vx * dt
+	}
+}
+
+@no_heap
+func step_columns(@borrow_mut x float32[], vx float32[], dt float32) Result {
+	for (@borrow_mut position), speed in zip_equal(x, vx)? {
+		position += speed * dt
+	}
+}
+
+@pure @inline
+func sample(p Particle) uint32 =>
+	p.x.bits() ^ p.y.bits() ^ p.vx.bits() ^ p.vy.bits() ^ p.life.bits() ^ p.color
+
+// Walk every row exactly once per round in a nonsequential order.
+// An odd increment and multiplier congruent to 1 mod 4 give a full
+// period for power-of-two lengths.
+@pure
+func read_rows(rows Particle[], seed usize) int64 {
+	if rows.len == 0 {
+		return 0
+	}
+	@readonly mask := rows.len - 1
+	var sum int64
+	for i in usize(0)..rows.len {
+		index := unchecked(seed * 1664525 + 1013904223) & mask
+		seed = index
+		sum = unchecked(sum + int64(sample(rows[index])))
+	}
+	return sum
+}
+
+@pure
+func read_soa(rows SoASlice<Particle>, seed usize) int64 {
+	if rows.len == 0 {
+		return 0
+	}
+	@readonly mask := rows.len - 1
+	var sum int64
+	for i in usize(0)..rows.len {
+		index := unchecked(seed * 1664525 + 1013904223) & mask
+		seed = index
+		sum = unchecked(sum + int64(sample(rows[index])))
+	}
+	return sum
+}
+
+@pure
+func read_columns(data Columns, seed usize) int64 {
+	@readonly n := data.x.len
+	if n != data.y.len || n != data.vx.len || n != data.vy.len || n != data.life.len || n != data.color.len {
+		return -1
+	}
+	if n == 0 {
+		return 0
+	}
+	@readonly mask := n - 1
+	var sum int64
+	for i in usize(0)..n {
+		index := unchecked(seed * 1664525 + 1013904223) & mask
+		seed = index
+		sum = unchecked(sum + int64(sample(Particle{
+			x: data.x[index], y: data.y[index], vx: data.vx[index], vy: data.vy[index],
+			life: data.life[index], color: data.color[index],
+		})))
+	}
+	return sum
+}
+
+func measure(@borrow_mut b testing.B, count, rounds usize) Result {
+	if count == 0 {
+		return
+	}
+	mask := count - 1
+	scoped label := f"n{count}"?
+	scoped rows := List<Particle>.new(count)?
+	scoped data := Columns.new()?
+	scoped particles := SoAList<Particle>.new(count)?
+	data.resize(count)?
+	rows.resize(count)?
+	for i, (@borrow_mut p) in rows {
+		p.x = float32(i)
+		p.y = float32(i & 255)
+		p.vx = float32(i & 15)
+		p.vy = float32(i & 31)
+		p.life = 100.0
+		p.color = uint32.wrap(unchecked(i * 127))
+		particles.append(p)?
+		data.x.set(i, p.x)?
+		data.y.set(i, p.y)?
+		data.vx.set(i, p.vx)?
+		data.vy.set(i, p.vy)?
+		data.life.set(i, p.life)?
+		data.color.set(i, p.color)?
+	}
+
+	operations := int64.try_from(checked(count * rounds)?)?
+	var checksum int64
+	b.start()?
+	for i in usize(0)..rounds {
+		age_rows(rows.view_mut(), 0.03125)
+		observed := (rows.at(i & mask)?).life.bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "age_rows")?
+	expected := checksum
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		age_column(data.life.view_mut(), 0.03125)
+		observed := (data.life.at(i & mask)?).bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "age_columns")?
+	assert(checksum == expected)?
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		age_soa(particles.view_mut(), 0.03125)
+		observed := (particles.at(i & mask)?).life.bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "age_soa")?
+	assert(checksum == expected)?
+
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		step_rows(rows.view_mut(), 0.03125)
+		observed := (rows.at(i & mask)?).x.bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "step_rows")?
+	expected = checksum
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		step_columns(data.x.view_mut(), data.vx.view(), 0.03125)?
+		observed := (data.x.at(i & mask)?).bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "step_columns")?
+	assert(checksum == expected)?
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		step_soa(particles.view_mut(), 0.03125)
+		observed := (particles.at(i & mask)?).x.bits()
+		checksum = unchecked(checksum + int64(observed))
+	}
+	b.report(label, operations, checksum, "step_soa")?
+	assert(checksum == expected)?
+
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		observed := read_rows(rows.view(), i)
+		checksum = unchecked(checksum + observed)
+	}
+	b.report(label, operations, checksum, "read_rows")?
+	expected = checksum
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		observed := read_columns(data, i)
+		checksum = unchecked(checksum + observed)
+	}
+	b.report(label, operations, checksum, "read_columns")?
+	assert(checksum == expected)?
+	checksum = 0
+	b.start()?
+	for i in usize(0)..rounds {
+		observed := read_soa(particles.view(), i)
+		checksum = unchecked(checksum + observed)
+	}
+	b.report(label, operations, checksum, "read_soa")?
+	assert(checksum == expected)?
+}
+
+@bench
+func particle_layout(@borrow_mut b testing.B) Result {
+	measure(b, 1024, 2048)?
+	measure(b, 32768, 64)?
+	measure(b, 262144, 8)?
+}

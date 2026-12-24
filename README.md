@@ -216,6 +216,44 @@ rows give ns/record over five batches of 200,000 variable-length records.
 | SHA-256 stream | 2,272.66 → 1,871.07 | 88,037.32 → 88,871.11 |
 | BLAKE3 stream | 3,937.75 → 3,600.99 | 6,302.61 → 6,117.14 |
 
+### Particle storage
+
+`atl bench -O3 -count 21 -raw common/collections/layout_bench.atl`
+
+Windows AMD64, median ns per particle over 21 runs at 262,144 rows.
+Each representation holds the same six 32-bit fields. Setup is untimed.
+Each phase checks its result against ordinary rows.
+
+| Work | Level | Rows | Handwritten columns | `SoAList` |
+| --- | --- | ---: | ---: | ---: |
+| Update lifetime | -O2 | 1.334 | 0.937 | 0.945 |
+| Integrate horizontal motion | -O2 | 1.356 | 1.173 | 1.153 |
+| Read all fields in scattered order | -O2 | 6.630 | 12.618 | 14.822 |
+| Update lifetime | -O3 | 1.219 | 0.117 | 0.128 |
+| Integrate horizontal motion | -O3 | 1.210 | 0.212 | 0.213 |
+| Read all fields in scattered order | -O3 | 6.563 | 13.244 | 15.364 |
+
+`-O3` vectorized both updates through `SoASlice` and handwritten columns.
+Ordinary rows won the scattered traversal, which reads every index once
+per round and needs all six fields at each index.
+
+### Set iteration
+
+`atl bench -O3 -count 21 -raw common/collections/bitset_bench.atl`
+
+Windows AMD64, median µs per complete scan of 262,144 possible IDs over
+21 runs. Construction is untimed. The three loops visit the same IDs in
+ascending order and check matching sums.
+
+| Active IDs | Boolean flags | Packed words | `BitSet` |
+| ---: | ---: | ---: | ---: |
+| 262,144 | 286.74 | 360.85 | 393.10 |
+| 4,096 | 260.39 | 7.24 | 8.22 |
+| 64 | 234.51 | 4.12 | 4.00 |
+
+Boolean flags won the full scan. `BitSet` skips empty words and stores
+these flags in 32 KiB instead of 256 KiB.
+
 ### Diagnostic context
 
 `atl bench -O2 -verify-ir -raw -n 262144 atl-benchmarks/common/runtime/diagnostics_bench.atl`
