@@ -1,0 +1,58 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// The same stream of user IDs as the fallible-operations comparison.
+import std.testing
+
+@private @inline @pure
+func advance(x uint32) uint32 => unchecked(x * 1664525 + 1013904223)
+
+@bench
+func user_key(@borrow_mut b testing.B) Result {
+	var x uint32 = 17
+	var sum usize
+	for b.loop() {
+		x = advance(x)
+		scoped key := f"user:{x}"?
+		sum = unchecked(sum + key.len)
+	}
+	b.report("single.unsigned", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func signed_key(@borrow_mut b testing.B) Result {
+	var x uint32 = 17
+	var sum usize
+	for b.loop() {
+		x = advance(x)
+		n := int32.wrap(x)
+		scoped key := f"offset:{n}px"?
+		sum = unchecked(sum + key.len)
+	}
+	b.report("single.signed", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func file_key(@borrow_mut b testing.B) Result {
+	var x uint32 = 17
+	var sum usize
+	for b.loop() {
+		x = advance(x)
+		name := (x & 1) == 0 ? "sky" : "palace_window"
+		scoped key := f"assets/scenes/{name}.png"?
+		sum = unchecked(sum + key.len)
+	}
+	b.report("single.text", b.iterations(), int64.wrap(sum))?
+}
+
+@bench
+func composite(@borrow_mut b testing.B) Result {
+	var x uint32 = 17
+	var sum usize
+	for b.loop() {
+		x = advance(x)
+		scoped key := f"player:{x}/slot:{x & 15}"?
+		sum = unchecked(sum + key.len)
+	}
+	b.report("multiple", b.iterations(), int64.wrap(sum))?
+}

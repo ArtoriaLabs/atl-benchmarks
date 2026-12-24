@@ -81,6 +81,35 @@ The indexed lookup reuses an array built outside the timed loop.
 | Mixed scripts | 8,464 | 8,447 | 6,855 |
 | Truncated final scalar | 8,185 | 7,270 | 5,975 |
 
+## String interpolation
+
+Windows AMD64, median ns per string over 23 alternating pairs, including
+destruction. Compare compiler-dispatched formatting with ATL formatting
+and proven reserved copies. The same checksums passed on both builds.
+Run `atl bench -O2 -verify-ir -raw -n 131072 atl-benchmarks/common/text/interpolation_bench.atl`.
+Measure heap requests separately with `-mem`.
+
+| Substitutions | Before | After | Heap requests per string, before → after |
+| --- | ---: | ---: | ---: |
+| One unsigned integer | 71.7 | 64.0 | 1 → 1 |
+| One signed integer | 75.0 | 66.4 | 1 → 1 |
+| One string | 134.8 | 44.3 | 2.5 → 1 |
+| Mixed | 188.9 | 89.2 | 3 → 1 |
+
+## String repetition
+
+Windows AMD64, median ns per string including destruction, 17 alternating
+pairs. Both builds reserve once. The second doubles the initialized prefix
+and copies any remaining tail. Checksums matched throughout.
+Run `atl bench -O2 -verify-ir -raw -n 2048 atl-benchmarks/common/text/repeat_bench.atl`.
+
+| Input and repetitions | Append in a loop | Copy from within |
+| --- | ---: | ---: |
+| 2 bytes × 8 | 112.9 | 98.7 |
+| Space × 1,024 | 4,329.5 | 168.2 |
+| 3 bytes × 4,097 | 17,082.8 | 257.0 |
+| 4 KiB × 33 | 2,356.7 | 2,415.9 |
+
 ## Safe byte access
 
 Windows AMD64, median ns/op over nine samples. Run `atl bench -O2 -count 9 -raw`

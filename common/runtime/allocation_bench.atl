@@ -12,8 +12,8 @@ class Item {
 	var id, x, y, z int64
 
 	@no_heap
-	func new(id int64) {
-		this.id = id
+	func new(initial_id int64) {
+		this.id = initial_id
 	}
 }
 

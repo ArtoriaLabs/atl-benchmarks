@@ -21,15 +21,17 @@ var total int64
 struct Resource {
 	var id int64
 
-	func new(id int64) {
-		if id < 0 {
+	@no_heap
+	func new(initial_id int64) {
+		if initial_id < 0 {
 			return_err CommonError.InvalidValue
 		}
-		this.id = id
+		this.id = initial_id
 	}
 
+	@no_heap
 	func destroy() {
-		total = total.wrap_add(this.id)
+		total = unchecked(total + this.id)
 	}
 }
 
@@ -38,7 +40,7 @@ struct Bundle {
     fields = count if case in ("fields", "scoped", "outer") else 1
     for i in range(fields):
         yield f"\tvar field{i} Resource\n"
-    yield "\n\tfunc new(seed int64) {\n"
+    yield "\n\t@no_heap\n\tfunc new(seed int64) {\n"
     if case == "outer":
         yield "\t\tscoped scratch := Resource.new(seed)?\n"
     for i in range(count):
@@ -46,7 +48,7 @@ struct Bundle {
             yield "\t\t{\n\t\t\tscoped scratch := Resource.new(seed)?\n"
         if i < fields:
             indent = "\t" if case == "scoped" else ""
-            yield f"{indent}\t\tpending this.field{i} = Resource.new(seed.wrap_add({i}))?\n"
+            yield f"{indent}\t\tpending this.field{i} = Resource.new(unchecked(seed + {i}))?\n"
         if case in ("consume", "middle"):
             yield "\t\t{\n\t\t\tpending next := Resource.new(seed)?\n"
             if case == "middle":
@@ -56,12 +58,13 @@ struct Bundle {
                 yield "\t\t\ttail.destroy()\n"
         if case not in ("fields", "outer"):
             yield "\t\t}\n"
-    yield "\t}\n\n\tfunc destroy() {\n"
+    yield "\t}\n\n\t@no_heap\n\tfunc destroy() {\n"
     for i in reversed(range(fields)):
         yield f"\t\tthis.field{i}.destroy()\n"
     yield """	}
 }
 
+@no_heap
 func main() int32 {
 	switch Bundle.new(1) {
 		case .Success(bundle):

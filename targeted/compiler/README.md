@@ -72,6 +72,11 @@ and across separate owners declaring the same child name. Medians over
 | 256 | 4.54 → 1.29 | 1.90 → 1.37 |
 | 1,024 | 53.89 → 3.82 | 12.85 → 4.12 |
 
+The `fields` case pairs N fields with N methods, each taking one argument.
+Over 17 alternating pairs, enforcing parameter and field name conflicts
+changed resolution from 0.22 → 0.23 ms at 64, 0.62 → 0.65 ms at 256,
+and 2.21 → 2.31 ms at 1,024. Wall time at 1,024 was 14.34 → 14.27 ms.
+
 `--only arrays` varies the number of distinct fixed extents at a constant
 number of uses. Median type resolution over 16 pairs, comparing per-element
 chains with a hash index. On the same pinned compiler sources, median O2
@@ -135,7 +140,64 @@ eight-byte reads, eliminated checks rose from 1,024 to 2,048 and wall time
 fell from 75.31 to 64.27 ms. Sibling branches each one byte short kept
 all checks (51.46 → 45.60 ms). At 64 reads both took about 0.4 ms longer.
 
+`--only offsets` keeps every bound on a shared length live. Medians for
+analysis and lowering over 13 pairs, one cached result per place → reuse
+at shared comparison paths. At 256 and 1,024 direct offsets, profiling
+counted 70,398 → 3,704 and 1,068,931 → 15,225 comparison visits.
+
+| Offsets | Direct ms | Saved difference ms | Three-byte slice ms |
+| ---: | ---: | ---: | ---: |
+| 64 | 1.98 → 1.85 | 2.04 → 2.15 | 2.49 → 2.43 |
+| 256 | 8.97 → 6.49 | 8.28 → 8.44 | 10.07 → 10.11 |
+| 1,024 | 66.66 → 27.45 | 45.26 → 46.71 | 50.83 → 50.42 |
+
+`--only reservations` appends to a borrowed buffer of unknown length.
+Median analysis and lowering time over 15 alternating pairs, before
+and after indexing affected facts and separating equality edges. At
+1,024 extensions, profiling counted 1,047,594 → 30 visits while looking
+up equivalent operands. Emitted code size stayed the same.
+
+| Calls | Append a byte, ms | Extend with a slice, ms |
+| ---: | ---: | ---: |
+| 64 | 3.01 → 2.92 | 2.07 → 1.98 |
+| 256 | 6.28 → 4.89 | 5.43 → 3.44 |
+| 1,024 | 32.45 → 14.22 | 47.46 → 11.57 |
+
+`--only output` compares compiler-dispatched printing with source-defined
+`@each` calls and static case names. Windows AMD64, 21 alternating pairs.
+The single literal loaded 28 → 45 source files, including unused formatters.
+
+| Output | Wall ms | Program code bytes |
+| --- | ---: | ---: |
+| One literal | 15.31 → 17.14 | 2,204 → 2,204 |
+| Mixed values | 21.96 → 19.36 | 3,004 → 3,020 |
+| 257-case tagged union | 24.27 → 18.59 | 13,532 → 2,316 |
+
+`--only payloads` compares a combined formatter and destructor with
+independently reachable callbacks. Windows AMD64, 17 alternating pairs,
+1,024 distinct types of identical layout. Each custom `repr` contains
+a different literal. The custom drop case instantiated 1,028 → 2 generic
+functions. The final row prints boxes whose types have no formatter.
+
+| Operation | Wall ms | Code bytes | Constant bytes |
+| --- | ---: | ---: | ---: |
+| Typed results | 29.33 → 29.66 | 42,038 → 42,038 | 0 → 0 |
+| Inspect with `get<T>()` | 83.57 → 66.82 | 201,673 → 135,670 | 49,146 → 0 |
+| Box and drop | 77.78 → 62.09 | 184,729 → 119,116 | 49,146 → 0 |
+| Box and drop with custom `repr` | 136.98 → 73.66 | 283,069 → 119,116 | 41,016 → 0 |
+| Box and print | 98.44 → 84.15 | 237,833 → 172,268 | 50,184 → 1,024 |
+
 ## Compiler building itself
+
+Windows AMD64, `-O1`, 17 alternating pairs compiling the same 534 files
+before and after compile-time type names and demand-driven boxed payload
+operations. Median wall time was 726.9 → 729.7 ms, analysis and lowering
+364.8 → 365.8 ms, and object size 3,872,219 → 3,872,791 bytes.
+
+Windows AMD64, `-O1`, 17 alternating pairs compiling 526 files before
+and after entry snapshots, sum contracts and indexed proofs. Median wall
+time was 721.6 → 736.7 ms, analysis and lowering 364.4 → 375.0 ms, and
+object size 3,789,991 → 3,785,431 bytes.
 
 Windows AMD64, `-O2`, the same 526 ATL source files in every pair.
 Rows are independent alternating runs. Medians include process startup
@@ -379,11 +441,15 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --on
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only sdk --atl-only --samples 17 --out .local-build/perf/sdk.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only receivers --atl-only --samples 11 --out .local-build/perf/receivers.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only scopes --atl-only --samples 17 --out .local-build/perf/scopes.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only payloads --atl-only --samples 17 --out .local-build/perf/payloads.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only arrays --atl-only --samples 16 --out .local-build/perf/arrays.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only relations --atl-only --samples 13 --out .local-build/perf/relations.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only returns --atl-only --samples 12 --out .local-build/perf/returns.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only guards --atl-only --samples 15 --out .local-build/perf/guards.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only offsets --atl-only --samples 13 --out .local-build/perf/offsets.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only reservations --atl-only --samples 15 --out .local-build/perf/reservations.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only output --atl-only --samples 21 --out .local-build/perf/output.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only incremental --level O2 --atl-only --samples 7 --out .local-build/perf/incremental.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only self --atl-only --samples 31 --out .local-build/perf/compiler.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only project --atl-only --samples 16 --out .local-build/perf/project.json

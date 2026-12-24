@@ -10,8 +10,8 @@ struct Handle {
 	var id int64
 
 	@no_heap
-	func new(id int64) {
-		this.id = id
+	func new(initial_id int64) {
+		this.id = initial_id
 	}
 
 	@inline @no_heap

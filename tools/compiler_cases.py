@@ -8,8 +8,8 @@ import re
 from measure import ordered, phase_times, run
 
 
-TOPICS = ("sdk", "conversions", "receivers", "guards", "relations", "switches", "scopes",
-          "arrays", "index_joins", "offsets", "returns")
+TOPICS = ("sdk", "output", "payloads", "callbacks", "conversions", "receivers", "guards", "relations", "switches", "scopes",
+          "arrays", "index_joins", "offsets", "returns", "reservations")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -52,6 +52,117 @@ func main() int32 {
 	}
 	return result.value
 }
+"""
+
+
+def output():
+    yield "empty", "func main() => println()\n"
+    yield "literal", 'func main() => println("hello")\n'
+    yield "mixed", 'var n int32\n\nfunc main() => println("index", n, n < 0)\n'
+    # Keep the input dynamic. Crossing 256 cases changes the tag width
+    # and the availability of zero as an unused tag.
+    for count in (2, 255, 256, 257):
+        cases = ", ".join(f"Case{i}" for i in range(count))
+        yield f"{count}.cases", f"""oneof Event {{
+	@default {cases}
+}}
+
+var event Event
+
+func main() => println(event)
+"""
+
+
+def callbacks():
+    # Keep all signatures and handlers live. Reuse the same shape to
+    # separate the cost of grouping from that of lowering the calls.
+    for count in (256, 1024, 4096):
+        for shared in (True, False):
+            label = "shared" if shared else "distinct"
+            lines = []
+            for i in range(count):
+                signature = 0 if shared else i
+                if not shared or i == 0:
+                    lines.append(f"type Action{i} = func(value int32) int32")
+                lines.append(f"""@pure
+func step{i}(value int32) int32 => value ^ {i}
+
+func invoke{i}(value int32) int32 {{
+	var action Action{signature} = step{i}
+	return action(value)
+}}
+""")
+            lines.append("func main() int32 {\n\tvar state int32")
+            lines.extend(f"\tstate = invoke{i}(state)" for i in range(count))
+            lines.append("\treturn state\n}")
+            yield f"{count}.{label}", "\n".join(lines) + "\n"
+
+
+def payloads():
+    # Each payload has distinct identity and an identical layout. The
+    # formatter's literal is unique so constant pooling cannot hide it.
+    for count in (64, 256, 1024):
+        for mode in ("typed", "get", "drop", "custom", "print"):
+            lines = []
+            if mode == "custom":
+                lines.append("from std.text.format import ReprWriter\n")
+            for i in range(count):
+                name = f"EngineInternalFailure{i:04}"
+                lines.append(f"struct {name} {{\n\tvar code int32")
+                if mode == "custom":
+                    lines.append(f"""
+	@readonly
+	func repr(@borrow_mut out ReprWriter) Result => out.write("EngineFormatBody{i:04}")""")
+                lines.append("}\n")
+                if mode == "typed":
+                    lines.append(f"""@pure
+func sample{i}() Result<void, {name}> {{
+	return_err {name}{{code: {i}}}
+}}""")
+                    continue
+                lines.append(f"func sample{i}() Result {{")
+                if mode == "get":
+                    lines.append("\tscoped failure := Error.Native(4)")
+                    lines.append(f"\tassert(failure.get<{name}>() == null)?")
+                else:
+                    lines.append(f"\tscoped failure := Error.box({name}{{code: {i}}})?")
+                    if mode == "print":
+                        lines.append("\tprintln(failure)")
+                lines.append("}\n")
+            if mode == "typed":
+                lines.append("@pure")
+            lines.append("func main() {")
+            lines.extend(f"\tsample{i}().ignore_error()" for i in range(count))
+            lines.append("}")
+            yield f"{count}.{mode}", "\n".join(lines) + "\n"
+
+
+def reservations():
+    # The length is unknown on entry. Each successful append establishes
+    # a new length, preserving a chain of immutable earlier values.
+    for count in (64, 256, 1024):
+        for name, parameter, argument in (
+            ("append", "byte", "17"),
+            ("extend", "byte[]", '"abc"'),
+        ):
+            calls = "\n\t".join([f"out.{name}(value)?"] * count)
+            yield f"{count}.{name}", f"""func fill(@borrow_mut out bytes, value {parameter}) Result {{
+	{calls}
+}}
+
+func example() Result {{
+	scoped out := bytes.new()?
+	fill(out, {argument})?
+}}
+
+func main() int32 {{
+	status := example()
+	if status is Result.Err {{
+		status.ignore_error()
+		return 1
+	}}
+	return 0
+}}
 """
 
 
@@ -113,6 +224,19 @@ def scopes():
     # Compare many children of one type with disjoint scopes that all
     # declare a child of the same name. Both need unqualified lookups.
     for count in (64, 256, 1024):
+        fields = "\n".join(f"\tvar field{i} int32" for i in range(count))
+        methods = "\n".join(
+            f"\t@pure\n\tfunc read{i}(arg{i} int32) int32 => this.field{i} ^ arg{i}"
+            for i in range(count)
+        )
+        yield f"{count}.fields", f"""struct Directory {{
+{fields}
+{methods}
+}}
+
+@pure
+func main() int32 => Directory{{}}.read{count - 1}(42)
+"""
         for shape in ("siblings", "owners"):
             lines = []
             if shape == "siblings":
@@ -433,6 +557,10 @@ def compare_programs(args, work, rows):
     sources = []
     generators = {
         "sdk": members,
+        "output": output,
+        "payloads": payloads,
+        "callbacks": callbacks,
+        "reservations": reservations,
         "conversions": conversions,
         "receivers": receivers,
         "guards": guards,
@@ -462,8 +590,9 @@ def compare_programs(args, work, rows):
                 for phase, us in phase_times(log).items():
                     rows[f"{key}.{phase.strip()}_ms"].append(us / 1000)
                 for stat in ("source files", "generic function instances", "generic proof instances",
-                             "generic signature instances", "SSA values", "redundant bounds checks", "program code"):
+                             "generic signature instances", "SSA values", "redundant bounds checks",
+                             "program code", "program constants"):
                     value = re.search(rf"^{stat} (\d+)", log, re.MULTILINE)
-                    if not value and stat in ("generic proof instances", "generic signature instances"):
+                    if not value and stat in ("generic proof instances", "generic signature instances", "program constants"):
                         continue
                     rows[f"{key}.{stat}"].append(int(value.group(1)))
