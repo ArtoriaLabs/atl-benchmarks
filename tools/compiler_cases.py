@@ -9,7 +9,7 @@ from measure import ordered, phase_times, run
 
 
 TOPICS = ("sdk", "output", "payloads", "callbacks", "conversions", "receivers", "guards", "relations", "switches", "scopes",
-          "arrays", "index_joins", "offsets", "returns", "reservations")
+          "arrays", "index_joins", "offsets", "returns", "reservations", "initializers")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -71,6 +71,24 @@ var event Event
 
 func main() => println(event)
 """
+
+
+def initializers():
+    # Reverse the required fields and leave one default at the end.
+    # Only the partial literal needs a default image.
+    for count in (256, 1024, 4096):
+        for partial in (True, False):
+            label = "partial" if partial else "complete"
+            lines = ["struct Row {"]
+            lines.extend(f"\t@required var column{i} int32" for i in range(count))
+            lines.append("\tvar version int32 = 1\n}")
+            lines.append("\n@pure\nfunc row(value int32) Row => Row{")
+            lines.extend(f"\tcolumn{i}: value," for i in reversed(range(count)))
+            if not partial:
+                lines.append("\tversion: 1,")
+            lines.append("}\n\nvar seed int32\n\n@no_heap\nfunc main() int32 {")
+            lines.append("\titem := row(seed)\n\treturn item.column0 ^ item.version ^ 1\n}")
+            yield f"{count}.{label}", "\n".join(lines) + "\n"
 
 
 def callbacks():
@@ -560,6 +578,7 @@ def compare_programs(args, work, rows):
         "output": output,
         "payloads": payloads,
         "callbacks": callbacks,
+        "initializers": initializers,
         "reservations": reservations,
         "conversions": conversions,
         "receivers": receivers,

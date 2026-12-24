@@ -187,6 +187,31 @@ functions. The final row prints boxes whose types have no formatter.
 | Box and drop with custom `repr` | 136.98 → 73.66 | 283,069 → 119,116 | 41,016 → 0 |
 | Box and print | 98.44 → 84.15 | 237,833 → 172,268 | 50,184 → 1,024 |
 
+Separating payload storage from rendering reduced SDK inputs for
+`get<T>()` and drop from 44 to 16 files. At 64 types median wall time
+was 20.90 → 16.53 ms for inspection and 20.71 → 16.59 ms for drop.
+At 1,024 types the respective times were 65.89 → 66.73 and
+63.23 → 53.95 ms. Windows AMD64, `-O2`, 17 alternating pairs.
+
+### Callback grouping and aggregate literals
+
+Windows AMD64, `-O2`, 13 alternating pairs per comparison. `callbacks`
+groups handlers by signature in two passes. `initializers` supplies
+required fields in reverse order and leaves one scalar default. It
+compares a linear search per field with a shared initializer index
+and direct stores for small numbers of missing fields.
+
+| Phase, median ms | 256 | 1,024 | 4,096 | 4,096 whole build |
+| --- | ---: | ---: | ---: | ---: |
+| Effects, distinct signatures | 0.209 → 0.126 | 1.722 → 0.601 | 21.756 → 4.227 | 161.83 → 145.74 |
+| Effects, shared signature | 0.101 → 0.094 | 0.407 → 0.399 | 3.103 → 2.767 | 133.88 → 132.51 |
+| Analyze and lower, partial literal | 1.16 → 0.61 | 13.68 → 2.12 | 150.94 → 6.67 | 173.80 → 26.68 |
+| Analyze and lower, complete literal | 0.72 → 0.54 | 1.74 → 1.68 | 6.85 → 6.62 | 28.42 → 26.52 |
+
+At 4,096 fields the partial literal produces 37,420 → 41,035 code
+bytes and 16,405 → 0 constant bytes. Both callback cases still emit
+294,966 bytes of code at 4,096 handlers.
+
 ## Compiler building itself
 
 Windows AMD64, `-O1`, 17 alternating pairs compiling the same 534 files
@@ -442,6 +467,8 @@ python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --on
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only receivers --atl-only --samples 11 --out .local-build/perf/receivers.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only scopes --atl-only --samples 17 --out .local-build/perf/scopes.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only payloads --atl-only --samples 17 --out .local-build/perf/payloads.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only callbacks --atl-only --samples 13 --out .local-build/perf/callbacks.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only initializers --atl-only --samples 13 --out .local-build/perf/initializers.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only arrays --atl-only --samples 16 --out .local-build/perf/arrays.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only switches --atl-only --samples 23 --out .local-build/perf/switches.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only relations --atl-only --samples 13 --out .local-build/perf/relations.json

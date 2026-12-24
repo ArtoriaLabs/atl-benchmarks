@@ -216,6 +216,14 @@ rows give ns/record over five batches of 200,000 variable-length records.
 | SHA-256 stream | 2,272.66 → 1,871.07 | 88,037.32 → 88,871.11 |
 | BLAKE3 stream | 3,937.75 → 3,600.99 | 6,302.61 → 6,117.14 |
 
+### Diagnostic context
+
+`atl bench -O2 -verify-ir -raw -n 262144 atl-benchmarks/common/runtime/diagnostics_bench.atl`
+adds a static label to a common error, recovers the code and drops the
+chain. Windows AMD64, 19 alternating pairs. Storing the label directly in
+the node took 47.19 → 44.06 ns/op. A separate `-mem` run at 65,536
+iterations reported one request per operation, 32 → 16 bytes.
+
 ### Hashing
 
 Median ns/digest, **binary / hex**. Five samples per input with `-time 50ms`.
