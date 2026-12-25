@@ -11,6 +11,10 @@ from measure import EXE, ROOT, absolute, phase_times, positive, run, save
 
 LEVELS = ("O0", "O1", "O2", "O3", "Os")
 SOURCE = ROOT / "common/compiler/optimizer.atl"
+WORKLOADS = {
+    "conditions": ROOT / "common/compiler/conditions_bench.atl",
+    "grid": ROOT / "common/collections/grid_bench.atl",
+}
 
 
 def build_levels(compiler, samples, work, source):
@@ -31,27 +35,29 @@ def build_levels(compiler, samples, work, source):
     return times
 
 
-def measure(compiler, samples, work):
+def measure(variants, source, samples, work):
     times = defaultdict(list)
     checks = {}
-    for level in LEVELS:
-        binary = work / (level + EXE)
-        run(compiler, "bench", "-c", "-" + level, "-o", binary, SOURCE)
-        times[f"{level}.bytes"].append(binary.stat().st_size)
-    # Include an unmeasured warmup. Rotate the first level to balance
-    # temperature changes and background work across all five variants.
+    for name, (compiler, level) in variants.items():
+        binary = work / (name + EXE)
+        run(compiler, "bench", "-c", "-" + level, "-verify-ir", "-o", binary, source)
+        times[f"{name}.bytes"].append(binary.stat().st_size)
+    # Include an unmeasured warmup. Rotate the first executable each round.
+    names = tuple(variants)
     for i in range(samples + 1):
-        start = i % len(LEVELS)
-        for level in LEVELS[start:] + LEVELS[:start]:
-            output, _ = run(work / (level + EXE), "-raw", timeout=30)
+        start = i % len(names)
+        for name in names[start:] + names[:start]:
+            output, _ = run(work / (name + EXE), "-raw", timeout=30)
             observed = {}
             for line in output.splitlines():
                 case, operations, checksum, elapsed = line.split("\t")
+                if case in observed:
+                    raise ValueError(f"duplicate benchmark {case}")
                 observed[case] = (int(operations), int(checksum))
                 if i:
-                    times[f"{level}.{case}.ns"].append(int(elapsed) / int(operations))
+                    times[f"{name}.{case}.ns"].append(int(elapsed) / int(operations))
             if not observed or (checks and checks != observed):
-                raise ValueError(f"{level} results differ: {observed}, expected {checks}")
+                raise ValueError(f"{name} results differ: {observed}, expected {checks}")
             checks = observed
     return times, checks
 
@@ -60,18 +66,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atl", type=absolute, required=True)
     parser.add_argument("--samples", type=positive, default=15)
-    parser.add_argument("--build-src", type=absolute, metavar="SRC",
-                        help="measure compiler source-to-object cost at each level instead of kernel execution")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--build-src", type=absolute, metavar="SRC",
+                      help="measure compiler source-to-object cost at each level instead of kernel execution")
+    mode.add_argument("--only", choices=WORKLOADS, help="measure a specific workload")
+    parser.add_argument("--baseline", type=absolute, help="compare two ATL compilers at -O3")
     parser.add_argument("--out", type=absolute, required=True)
     args = parser.parse_args()
+    if args.baseline and args.build_src:
+        parser.error("--baseline is for kernel execution")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.out.parent) as directory:
         if args.build_src:
             times = build_levels(args.atl, args.samples, Path(directory), args.build_src)
             metadata = {"workload": "compiler"}
         else:
-            times, checks = measure(args.atl, args.samples, Path(directory))
-            metadata = {"workload": "kernels", "checksums": checks}
+            variants = {level: (args.atl, level) for level in LEVELS}
+            if args.baseline:
+                variants = {"baseline": (args.baseline, "O3"), "candidate": (args.atl, "O3")}
+            source = WORKLOADS.get(args.only, SOURCE)
+            times, checks = measure(variants, source, args.samples, Path(directory))
+            metadata = {"workload": args.only or "kernels", "checksums": checks}
     save(args.out, times, args.samples, metadata)
 
 

@@ -1,0 +1,94 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Like igraph's simple BFS, mark a cell when enqueuing it. Distances
+// double as the visited set and the grid provides neighbors directly.
+// https://github.com/igraph/igraph/blob/4936580c091b47ec4d6c5c91c1d6d212b709fe66/src/graph/visitors.c#L328-L412
+
+import std.testing
+from std.contracts import requires
+from std.errors import CommonError
+
+const blocked uint32 = ~uint32(0)
+
+// Keep the first row and column open so every seed exercises a long search.
+@no_heap @requires(width > 0)
+func generate(@borrow_mut cells uint32[], width usize, state uint32) uint32 {
+	for i, (@borrow_mut cell) in cells {
+		state ^= state << 13
+		state ^= state >> 17
+		state ^= state << 5
+		cell = (state & 3) == 0 && i >= width && i % width != 0 ? blocked : 0
+	}
+	return state
+}
+
+@no_heap @inline @requires(index < cells.len)
+func visit(@borrow_mut cells uint32[], @borrow_mut queue List<usize>, index usize, distance uint32) Result {
+	if cells[index] == 0 {
+		cells[index] = distance
+		queue.append_reserved(index)?
+	}
+}
+
+@no_heap
+func traverse(@borrow_mut cells uint32[], width usize, @borrow_mut queue List<usize>) Result {
+	if width == 0 || cells.len == 0 || cells.len % width != 0 {
+		return_err CommonError.InvalidValue
+	}
+	queue.clear()
+	cells[0] = 1
+	queue.append_reserved(0)?
+	var head usize
+	for head < queue.len {
+		at := queue[head]
+		head++
+		if unlikely(at >= cells.len) {
+			return_err CommonError.Bounds
+		}
+		next := checked(cells[at] + 1)?
+		if at % width != 0 {
+			visit(cells, queue, at - 1, next)?
+		}
+		if at % width != width - 1 {
+			visit(cells, queue, at + 1, next)?
+		}
+		if at >= width {
+			visit(cells, queue, at - width, next)?
+		}
+		if width < cells.len - at {
+			visit(cells, queue, at + width, next)?
+		}
+	}
+}
+
+@bench
+func grid_search(@borrow_mut b testing.B) Result {
+	const width usize = 512
+	const count = width * width
+	scoped cells := List<uint32>.new(count)?
+	cells.resize(count)?
+	scoped queue := List<usize>.new(count)?
+	var visited, total, weighted int64
+	var state uint32 = 42
+	b.start()?
+	for _ in 0..32 {
+		b.pause()?
+		state = generate(cells.view_mut(), width, state)
+		b.resume()?
+		traverse(cells.view_mut(), width, queue)?
+		b.pause()?
+		visited = checked(visited + isize(queue.len))?
+		for i, distance in cells {
+			if distance != blocked {
+				total = checked(total + int64(distance))?
+				weighted = checked(weighted + int64(i + 1) * int64(distance))?
+			}
+		}
+		b.resume()?
+	}
+	// Independent row/column BFS on the same seeds. The weighted sum
+	// also catches misplaced distances with an unchanged total.
+	assert(visited == 6259692 && total == 3206740039 && weighted == 490171901643025)?
+	b.report("grid", visited, total, "distance")?
+}

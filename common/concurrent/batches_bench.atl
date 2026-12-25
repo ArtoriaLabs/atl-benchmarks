@@ -1,0 +1,67 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.concurrent import Work, gather
+import std.encoding.json
+from std.math.decimal import Decimal
+from std.time import sleep, Duration, millisecond
+
+@json.json_serializable(array: true)
+struct Level {
+	@json.json_field(quoted: true)
+	var price, quantity Decimal
+}
+
+@pure
+func identify(id usize) Result<usize> => id
+
+func wait_for_item(id usize) Result<usize> {
+	sleep(Duration{ns: 2 * millisecond})?
+	return id
+}
+
+func decode(id usize) Result<usize> {
+	const body = `[["67581.20","0.004215"],["67582.10","0.00263"],["67583.50","1.04"],["67584.25","4.01"]]`
+	var count usize
+	for i in 0..16 {
+		scoped levels := json.decode<List<Level>>(body)?
+		count = checked(count + levels.len)?
+	}
+	return checked(id + count)?
+}
+
+@private
+func compare(@borrow_mut b testing.B, label string, items usize[], work Work<usize, Result<usize>>) Result {
+	var total usize
+	for b.loop() {
+		for item in items {
+			value := work(item)?
+			total = unchecked(total + value)
+		}
+	}
+	b.report(f"{label}.direct"?, b.iterations(), int64.wrap(total))?
+	const limits = usize[2]{1, 8}
+	for limit in limits {
+		total = 0
+		for b.loop() {
+			scoped batch := gather(items, work, workers: limit)?
+			for batch.remaining > 0 {
+				value := batch.next()?
+				total = unchecked(total + value)
+			}
+		}
+		b.report(f"{label}.gather{limit}"?, b.iterations(), int64.wrap(total))?
+	}
+}
+
+@bench
+func ordered_batch(@borrow_mut b testing.B) Result {
+	var items usize[1000]
+	for i in usize(0)..items.len {
+		items[i] = i
+	}
+	compare(b, "tiny1000", items, identify)?
+	compare(b, "json100", items[..100], decode)?
+	compare(b, "wait30", items[..30], wait_for_item)?
+}

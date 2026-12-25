@@ -9,7 +9,8 @@ from measure import ordered, phase_times, run
 
 
 TOPICS = ("sdk", "output", "payloads", "callbacks", "conversions", "receivers", "guards", "relations", "switches", "scopes",
-          "arrays", "index_joins", "offsets", "returns", "reservations", "initializers", "lifetimes")
+          "arrays", "index_joins", "offsets", "returns", "reservations", "initializers", "lifetimes", "gaps", "imports",
+          "loops")
 HEADER = """// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
 // SPDX-License-Identifier: MIT
 
@@ -248,6 +249,33 @@ func main() int32 {{
 	scan("42")
 	return 0
 }}
+"""
+
+
+def loops():
+    # Each sibling has its own borrowed descriptor and two local bindings.
+    # Only the use in its own body can keep that borrow alive on a back edge.
+    for count in (128, 512, 2048):
+        bodies = []
+        for i in range(count):
+            bodies.append(f"""	{{
+		@borrow part{i} := input[..]
+		for item{i} in part{i} {{
+			value{i} := item{i} ^ {i}
+			total ^= value{i}
+		}}
+	}}""")
+        yield f"{count}.siblings", """@pure
+func visit(input int32[]) int32 {
+	var total int32
+""" + "\n".join(bodies) + """
+	return total
+}
+
+var data int32[4]
+
+@no_heap
+func main() int32 => visit(data)
 """
 
 
@@ -529,6 +557,47 @@ func main() int32 => int32.wrap(row.distance())
 """
 
 
+def gaps():
+    # Only the last addition needs a multi-edge proof. A diamond chain
+    # has 2**count paths but only 4 * count comparisons.
+    for count in (64, 256, 1024):
+        for shape in ("chain", "diamonds", "cycles"):
+            fields = ["x0"]
+            guards = []
+            for i in range(count):
+                a, b = f"x{i}", f"x{i + 1}"
+                if shape == "diamonds":
+                    fields.extend([f"left{i}", f"right{i}"])
+                    guards.extend([(a, ">=", f"left{i}"), (f"left{i}", ">=", b),
+                                   (a, ">=", f"right{i}"), (f"right{i}", ">=", b)])
+                elif shape == "cycles":
+                    fields.append(f"peer{i}")
+                    guards.extend([(a, ">", f"peer{i}"), (f"peer{i}", ">", a), (f"peer{i}", ">=", b)])
+                else:
+                    guards.append((a, ">=", b))
+                fields.append(b)
+            checks = "\n".join(
+                f"\t\tif this.{x} {op} this.{y} {{\n\t\t\treturn 0\n\t\t}}"
+                for x, op, y in guards
+            )
+            gap = count * (2 if shape == "diamonds" else 1)
+            yield f"{count}.{shape}", f"""struct Bounds {{
+	var {", ".join(fields)} usize
+
+	@pure
+	func advance() usize {{
+{checks}
+		return this.x0 + {gap}
+	}}
+}}
+
+var row Bounds
+
+@no_heap
+func main() int32 => int32.wrap(row.advance())
+"""
+
+
 def returned_indices():
     # Keep every index live. Each call contributes one comparison to
     # the same endpoint. Access the slots only after the last call.
@@ -581,10 +650,45 @@ func main() int32 {{
 """
 
 
+def compare_imports(args, work, rows, tools):
+    """Link identical COFF inputs, including interleaved imports from many DLLs."""
+    cases = []
+    for count, libraries in ((32, 2), (4096, 4), (4096, 256), (4096, 4096)):
+        name = f"{count}.{libraries}"
+        source = work / f"{name}.atl"
+        obj = source.with_suffix(".o")
+        declarations = [
+            f'@extern("library{i % libraries}.dll", "symbol{i}") func call{i}()'
+            for i in range(count)
+        ]
+        calls = [f"\t\tcall{i}()" for i in range(count)]
+        body = [*declarations, "", "func main() {", "\tunsafe {", *calls, "\t}", "}", ""]
+        source.write_text(HEADER + "\n".join(body), encoding="utf-8")
+        run(args.atl, "obj", "-target", "windows-amd64", "-o", obj, source)
+        cases.append((name, obj))
+
+    for sample in range(args.samples + 1):
+        for name, obj in ordered(cases, sample // 2):
+            expected = None
+            for version, tool in ordered(tools, sample):
+                image = work / f"{version}.exe"
+                _, elapsed = run(tool, "link", obj, image)
+                data = image.read_bytes()
+                if expected is not None and data != expected:
+                    raise ValueError(f"Linked images differ for {name}")
+                expected = data
+                if sample:
+                    key = f"imports.{name}.{version}"
+                    rows[key + ".wall_ms"].append(elapsed)
+                    rows[key + ".image_bytes"].append(len(data))
+
+
 def compare_programs(args, work, rows):
     tools = [("current", args.atl)]
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline))
+    if args.only == "imports":
+        return compare_imports(args, work, rows, tools)
     sources = []
     generators = {
         "sdk": members,
@@ -593,11 +697,13 @@ def compare_programs(args, work, rows):
         "callbacks": callbacks,
         "initializers": initializers,
         "lifetimes": lifetimes,
+        "loops": loops,
         "reservations": reservations,
         "conversions": conversions,
         "receivers": receivers,
         "guards": guards,
         "relations": relations,
+        "gaps": gaps,
         "switches": switches,
         "scopes": scopes,
         "arrays": arrays,

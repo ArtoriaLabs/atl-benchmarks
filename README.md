@@ -41,6 +41,22 @@ Use `--force` when fresh comparisons are necessary.
 Use `--atl-only` to skip external tools, `--no-rust` to skip Rust where supported, or
 `--cache-dir PATH` to choose a different cache directory.
 
+## Ordered batches
+
+Run `atl bench -verify-ir -O3 -raw -count 7 -time 95ms atl-benchmarks/common/concurrent/batches_bench.atl`.
+
+Windows AMD64, i5-11300H, median per batch. Includes helper creation,
+result consumption and cleanup. The caller counts toward the worker limit.
+
+| Work | Direct loop | 1 worker | 8 workers |
+| --- | ---: | ---: | ---: |
+| 1,000 identity calls | 1.24 µs | 7.70 µs | 167.37 µs |
+| 100 jobs decoding 16 four-row JSON arrays each | 2.15 ms | 2.11 ms | 0.79 ms |
+| 30 independent waits | 454 ms | 458 ms | 63 ms |
+
+Each wait requests 2 ms. Actual sleep length depends on the OS timer.
+The identity case isolates the overhead of scheduling and result storage.
+
 ## Text cursors
 
 Windows AMD64, median ns per pass through 96 rows or UTF-8 groups.

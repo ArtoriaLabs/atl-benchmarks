@@ -1,0 +1,170 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+
+// Same seed and number of elements for every compiler. The two count
+// kernels exercise fixed and variable cutoffs with different accumulator
+// widths. The two motion kernels differ only by their wall response.
+@pure
+func advance(state uint32) uint32 {
+	state = state ^ (state << 13)
+	state = state ^ (state >> 17)
+	return state ^ (state << 5)
+}
+
+@pure
+func generate(state uint32, steps uint32) uint32 {
+	for _ in uint32(0)..steps {
+		state = advance(state)
+	}
+	return state
+}
+
+@pure
+func above_half(values uint32[]) uint32 {
+	var matches uint32
+	for value in values {
+		if value > 0x80000000 {
+			unchecked(matches++)
+		}
+	}
+	return matches
+}
+
+@pure
+func above(values uint32[], cutoff uint32) usize {
+	var matches usize
+	for value in values {
+		if value > cutoff {
+			unchecked(matches++)
+		}
+	}
+	return matches
+}
+
+@pure
+func dot(a, b uint32[]) uint32 {
+	var total uint32
+	for x, y in zip_shortest(a, b) {
+		total = unchecked(total + x * y)
+	}
+	return total
+}
+
+@pure
+func lower_bound(values uint32[], key uint32) usize {
+	var first usize
+	end := values.len
+	for first < end {
+		middle := first + (end - first) / 2
+		if values[middle] < key {
+			first = middle + 1
+		} else {
+			end = middle
+		}
+	}
+	return first
+}
+
+@no_heap
+func move_free(@borrow_mut positions float32[], speeds float32[]) Result {
+	for (@borrow_mut x), v in zip_equal(positions, speeds)? {
+		x += v * 0.015625
+	}
+}
+
+@no_heap
+func reflect(@borrow_mut positions, speeds float32[]) Result {
+	for @borrow_mut (x, v) in zip_equal(positions, speeds)? {
+		x += v * 0.015625
+		if x > 1.0 {
+			x = 2.0 - x
+			v = -v
+		} else if x < 0.0 {
+			x = -x
+			v = -v
+		}
+	}
+}
+
+@pure
+func checksum(input float32[]) int64 {
+	var sum uint64
+	for x in input {
+		sum = unchecked(sum * 31 + uint64(x.bits()))
+	}
+	return int64.wrap(sum)
+}
+
+@bench
+func integer_loops(@borrow_mut b testing.B) Result {
+	var state uint32 = 42
+	var data, keys uint32[16384]
+	for @borrow_mut (value, key) in zip_equal(data, keys)? {
+		state = advance(state)
+		value = state
+		state = advance(state)
+		key = state
+	}
+	b.start()?
+	state = generate(state, 16777216)
+	b.report("integer", 16777216, int64(state), "shifts")?
+
+	var total uint32
+	b.start()?
+	for _ in 0..1024 {
+		total = unchecked(total + above_half(data.view()))
+	}
+	b.report("integer", 16777216, int64(total), "threshold32")?
+
+	var count usize
+	b.start()?
+	for i in 0..1024 {
+		count = unchecked(count + above(data.view(), keys[i]))
+	}
+	b.report("integer", 16777216, int64.wrap(count), "threshold_native")?
+
+	total = 0
+	b.start()?
+	for _ in 0..1024 {
+		total = unchecked(total + dot(data.view(), keys.view()))
+	}
+	b.report("integer", 16777216, int64(total), "dot")?
+
+	for i in 0..data.len {
+		data[i] = uint32(i) << 18
+	}
+	count = 0
+	b.start()?
+	for _ in 0..32 {
+		for key in keys {
+			count = unchecked(count + lower_bound(data.view(), key))
+		}
+	}
+	b.report("integer", 524288, int64.wrap(count), "binary_search")?
+}
+
+@bench
+func motion(@borrow_mut b testing.B) Result {
+	var state uint32 = 11
+	var plain, bounded, speeds float32[16384]
+	for @borrow_mut (x, v) in zip_equal(plain, speeds)? {
+		state = advance(state)
+		x = float32(state & 65535) / 65536.0
+		state = advance(state)
+		v = float32(state & 65535) / 2048.0 - 16.0
+	}
+	bounded = plain
+	b.start()?
+	for _ in 0..4096 {
+		move_free(plain.view_mut(), speeds.view())?
+	}
+	b.report("motion", 67108864, checksum(plain.view()), "free")?
+
+	b.start()?
+	for _ in 0..4096 {
+		reflect(bounded.view_mut(), speeds.view_mut())?
+	}
+	b.report("motion", 67108864, checksum(bounded.view()) ^ checksum(speeds.view()), "walls")?
+}

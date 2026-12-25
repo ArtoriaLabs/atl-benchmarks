@@ -1,0 +1,47 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.hash.sha256.portable import sha256_bytes
+from std.net.tls.traffic import Suite, Traffic
+from bench.common.support.inputs import pattern
+
+@bench
+func portable_hash(@borrow_mut b testing.B) Result {
+	scoped input := pattern(16384)?
+	const sizes = usize[3]{64, 1024, 16384}
+	for size in sizes {
+		data := input.prefix(size)
+		var check uint64
+		for b.loop() {
+			digest := sha256_bytes(data)?
+			check = unchecked(check + uint64(digest[0]))
+		}
+		b.report(f"sha256.{size}"?, b.iterations(), int64.wrap(check))?
+	}
+}
+
+@private
+func protect(@borrow_mut b testing.B, suite Suite, name string) Result {
+	var secret byte[32]
+	var outbound Traffic
+	outbound.install(suite, secret)?
+	var data byte[16385]
+	var check uint64
+	header := byte[5]{23, 3, 3, 64, 17}
+	for b.loop() {
+		if outbound.needs_update() {
+			outbound.update()?
+		}
+		data[16384] = 23
+		tag := outbound.seal(header, data.view_mut())?
+		check = unchecked(check + uint64(tag[0]))
+	}
+	b.report(name, b.iterations(), int64.wrap(check))?
+}
+
+@bench
+func secure_records(@borrow_mut b testing.B) Result {
+	protect(b, Suite.chacha20, "chacha20-poly1305.16384")?
+	protect(b, Suite.aes128, "aes128-gcm.16384")?
+}
