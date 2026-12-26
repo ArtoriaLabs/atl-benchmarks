@@ -1,0 +1,150 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Measure fresh compiler processes with the OS file cache warm. Neither
+// check nor obj uses the incremental module or executable caches.
+from std.fs.path import Path
+from std.os.arguments import arg, arg_count
+from std.os.process import Command
+from std.time import Instant
+
+@private
+func timed(task Command) Result<int64, Error> {
+	start := Instant.now()
+	status := task.run()?
+	elapsed := start.elapsed().ns
+	if status != 0 {
+		return_err Error.box(f"compilation exited with {status}"?)?
+	}
+	return elapsed
+}
+
+// A handful of sorted samples suffices to read the median.
+@private @pure
+func position(samples int64[], duration int64) usize {
+	for i, prior in samples {
+		if duration < prior {
+			return i
+		}
+	}
+	return samples.len
+}
+
+@private
+func record(@borrow_mut samples List<int64>, duration int64) Result {
+	slot := position(samples, duration)
+	return samples.insert(slot, duration)
+}
+
+@private
+struct Workload {
+	var library, native Command
+	var checks, builds List<int64>
+
+	func new(compiler, source, output Path, timings bool) {
+		pending this.library = Command.new(compiler)?
+		pending this.native = Command.new(compiler)?
+		pending this.checks = List<int64>.new()?
+		pending this.builds = List<int64>.new()?
+		this.library.arg("check")?
+		this.library.arg("-all")?
+		this.native.arg("obj")?
+		this.native.arg("-O2")?
+		if timings {
+			this.library.arg("-timings")?
+			this.native.arg("-timings")?
+		}
+		scoped stdlib := source.join("stdlib")?
+		scoped frontend := source.join("compiler")?
+		this.library.path(stdlib)?
+		this.native.arg("-o")?
+		this.native.path(output)?
+		this.native.path(frontend)?
+	}
+
+	@no_heap
+	func destroy() {
+		this.builds.destroy()
+		this.checks.destroy()
+		this.native.destroy()
+		this.library.destroy()
+	}
+
+	@readonly
+	func warm() Result<void, Error> {
+		_ = timed(this.library)?
+		_ = timed(this.native)?
+	}
+
+	func sample(label string, i usize) Result<void, Error> {
+		check := timed(this.library)?
+		build := timed(this.native)?
+		record(this.checks, check)?
+		record(this.builds, build)?
+		println(label, i, "stdlib_us", check / 1000, "compiler_us", build / 1000)
+	}
+
+	@readonly
+	func report(label string) Result {
+		check := this.checks.at(this.checks.len / 2)?
+		build := this.builds.at(this.builds.len / 2)?
+		println(label, "stdlib_us", check / 1000, "compiler_us", build / 1000)
+	}
+}
+
+@private
+func measure() Result<void, Error> {
+	if arg_count() < 2 || arg_count() > 5 {
+		return_err Error.literal("expected compiler path, repository, optional odd sample count, -timings and comparison compiler")
+	}
+	scoped compiler := Path.argument(0)?
+	scoped root := Path.argument(1)?
+	count := arg_count() >= 3 ? usize.parse(arg(2)?)? : usize(7)
+	if count % 2 == 0 {
+		return_err Error.literal("use a positive odd sample count")
+	}
+	timings := arg_count() >= 4 && arg(3)? == "-timings"
+	compare := timings ? int32(4) : int32(3)
+	if arg_count() > compare + 1 {
+		return_err Error.literal("expected -timings before the comparison compiler")
+	}
+	scoped source := root.join("src")?
+	scoped scratch := root.join(".local-tmp")?
+	scratch.make_dirs()?
+	scoped output := scratch.temporary()?
+	defer output.discard()
+	scoped first := Workload.new(compiler, source, output, timings)?
+	first.warm()?
+	if arg_count() > compare {
+		scoped other := Path.argument(compare)?
+		scoped second := Workload.new(other, source, output, timings)?
+		second.warm()?
+		for i in usize(0)..count {
+			if i % 2 == 0 {
+				first.sample("baseline", i)?
+				second.sample("candidate", i)?
+			} else {
+				second.sample("candidate", i)?
+				first.sample("baseline", i)?
+			}
+		}
+		first.report("baseline median")?
+		second.report("candidate median")?
+	} else {
+		for i in usize(0)..count {
+			first.sample("sample", i)?
+		}
+		first.report("median")?
+	}
+}
+
+func main() int32 {
+	switch measure() {
+		case .Success:
+			return 0
+		case .Err(error):
+			eprintln(error)
+			error.destroy()
+			return 1
+	}
+}

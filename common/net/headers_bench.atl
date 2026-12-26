@@ -1,0 +1,56 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.net.http.compression.fields import Fields, Indexing
+from std.net.http.compression.qpack import Encoder
+
+// Keep the connection open. One stream references four previously
+// acknowledged entries. Exercise both recent and widely separated hits.
+@private
+func reuse(@borrow_mut b testing.B, rows usize, recent bool) Result {
+	budget := checked(rows * 64)?
+	scoped encoder := Encoder.new(uint64(budget), 1)?
+	scoped control := bytes.new()?
+	scoped section := bytes.new()?
+	scoped fields := Fields.new()?
+	encoder.set_capacity(budget, control)?
+	for i in usize(0)..rows {
+		scoped path := f"/price/market/{i}"?
+		fields.clear()
+		fields.add("x-market", path)?
+		section.clear()
+		encoder.encode(0, fields, section, control)?
+		_ = encoder.consume("\x80")?
+	}
+	assert(encoder.known() == uint64(rows))?
+	control.clear()
+	fields.clear()
+	fields.add(":method", "GET")?
+	fields.add(":scheme", "https")?
+	for j in usize(0)..4 {
+		index := recent ? checked(rows - 1 - j)? : checked(j * (rows / 4))?
+		scoped path := f"/price/market/{index}"?
+		fields.add("x-market", path)?
+	}
+	fields.add("authorization", "example", Indexing.never)?
+	var check uint64
+	for b.loop() {
+		section.clear()
+		encoder.encode(0, fields, section, control)?
+		_ = encoder.consume("\x80")?
+		check = unchecked(check + uint64(section.len))
+	}
+	assert(control.len == 0 && encoder.pending_sections() == 0)?
+	name := recent ? "recent" : "spread"
+	b.report(f"qpack.{name}.{rows}"?, b.iterations(), int64.wrap(check))?
+}
+
+@bench
+func dynamic_headers(@borrow_mut b testing.B) Result {
+	const sizes = usize[4]{4, 16, 64, 1024}
+	for rows in sizes {
+		reuse(b, rows, true)?
+		reuse(b, rows, false)?
+	}
+}

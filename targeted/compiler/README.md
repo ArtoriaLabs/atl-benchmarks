@@ -4,6 +4,37 @@ Native AMD64 medians on Windows and the Linux VM. The cross-language tables
 use the post-v0.0.14 ATL build with affine loop optimization and historical
 Go and Rust measurements from v0.0.8.
 
+## Fresh standard library and compiler builds
+
+From the ATL root run
+`atl run -O2 atl-benchmarks/common/compiler/rebuild.atl -- path/to/atl . 7 -timings`.
+Each sample launches a fresh process for `check -all src/stdlib` and another
+for `obj -O2 src/compiler`. The check analyzes all target sources without
+linking unused code. The object build includes native code generation.
+
+Windows AMD64, CPU 4, seven samples after warmup, median wall time.
+
+| Source | Library check | Compiler object |
+| --- | ---: | ---: |
+| Exhaustive switch statements and SHA-384 traffic keys | 154.59 ms | 1360.37 ms |
+| P-256 and P-384 key agreement | 157.86 ms | 1373.44 ms |
+| TLS 1.2 and 1.3 negotiation | 154.95 ms | 1328.76 ms |
+| Four-block portable AES | 156.54 ms | 1318.42 ms |
+| CPU guards and vector instructions | 156.71 ms | 1318.21 ms |
+| Local vector packing and register copy propagation | 158.57 ms | 1324.70 ms |
+| Mutable payload patterns, HTTP/2 and HPACK | 182.91 ms | 1419.80 ms |
+| QPACK, parameter fields and disjoint slice arguments | 205.97 ms | 1508.24 ms |
+| QUIC packet protection and stream reassembly | 197.74 ms | 1394.99 ms |
+
+Pass another compiler path after `-timings` to alternate the order of two
+builds on identical sources. On `1ebe794f`, 11 paired samples before and
+after local vector packing and NEON shuffle selection measured 178.86 →
+171.81 ms for the library and 1458.99 → 1412.57 ms for the compiler.
+On the same source snapshot, 11 pairs before and after the pattern and
+constant borrow changes measured 165.96 → 163.74 ms and 1396.45 → 1381.41 ms.
+Nine pairs around disjoint slice arguments measured 162.90 → 161.97 ms
+and 1417.05 → 1390.31 ms. Analysis and lowering stayed near 977 ms.
+
 ## Dependent method requirements
 
 Windows AMD64, 12 alternating pairs after warmup, `1da9ff94` → indexed

@@ -278,6 +278,57 @@ chain. Windows AMD64, 19 alternating pairs. Storing the label directly in
 the node took 47.19 → 44.06 ns/op. A separate `-mem` run at 65,536
 iterations reported one request per operation, 32 → 16 bytes.
 
+### TLS record protection
+
+`atl bench -O3 -verify-ir -raw -time 140ms -filter secure_records atl-benchmarks/common/crypto/records_bench.atl`
+
+Windows AMD64, CPU 4, 15 alternating pairs. Median µs to seal a TLS 1.3
+record with 16 KiB of content and one type byte. Both builds use ATL.
+The second includes CPU dispatch, lane packing and register propagation.
+
+| Cipher | Portable four-block AES | AES and carry-less multiply available |
+| --- | ---: | ---: |
+| AES-128-GCM | 647.28 | 38.37 |
+| AES-256-GCM | 648.56 | 39.85 |
+| ChaCha20-Poly1305 | 99.43 | 101.85 |
+
+### HTTP header compression
+
+Run `atl bench -verify-ir -O3 -raw -count 11 -time 66ms atl-benchmarks/common/net/headers_bench.atl`.
+Windows AMD64, CPU 4, median ns per QPACK section including the peer's
+acknowledgment. Eleven paired runs alternated build order. Each section
+has two static fields, four repeated fields and a never-indexed credential.
+Encoded byte counts matched for each workload.
+
+| Live entries | Scan, recent | Indexed, recent | Scan, spread | Indexed, spread |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 776 | 771 | 788 | 750 |
+| 16 | 701 | 571 | 1,599 | 804 |
+| 64 | 687 | 634 | 4,203 | 695 |
+| 1,024 | 727 | 666 | 59,599 | 697 |
+
+The index is allocated on the eighth live entry. Recent reads use the
+latest four values. Spread reads start at each quarter of the table.
+
+### QUIC stream reassembly
+
+Run `atl bench -verify-ir -O3 -raw -count 9 -time 85ms atl-benchmarks/common/net/quic_bench.atl`.
+Windows AMD64, CPU 4, median µs for a complete transfer of 1 KiB fragments.
+Ordered delivery appends directly. Reordered delivery uses stride 347 modulo
+the fragment count. Each transfer verifies the final length and consumes a byte.
+
+| Size | Order | Grow | Exact reservation | Reuse |
+| --- | --- | ---: | ---: | ---: |
+| 16 KiB | Ordered | 1.69 | 0.62 | 0.54 |
+| 16 KiB | Reordered | 2.24 | 1.87 | 1.54 |
+| 128 KiB | Ordered | 7.84 | 4.73 | 4.49 |
+| 128 KiB | Reordered | 17.38 | 15.23 | 14.24 |
+| 1 MiB | Ordered | 324.50 | 324.94 | 30.69 |
+| 1 MiB | Reordered | 557.00 | 430.23 | 211.12 |
+
+The first two columns include a fresh stream and its destruction. Reuse
+resets the stream, retaining capacity between transfers.
+
 ### Hashing
 
 Median ns/digest, **binary / hex**. Five samples per input with `-time 50ms`.

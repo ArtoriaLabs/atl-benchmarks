@@ -1,0 +1,70 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+//
+// Compare identical 1 KiB fragments with and without holes. Include
+// fresh growth, an exact reservation and reuse after stream retirement.
+
+import std.testing
+from std.net.quic.streams.receive import Receive
+
+@private
+enum Allocation: byte {
+	grow, reserve, reuse
+}
+
+@private
+func feed(@borrow_mut stream Receive, @borrow payload byte[1024], fragments, stride, total, last usize) Result<uint64> {
+	var fingerprint uint64
+	for i in usize(0)..fragments {
+		index := checked(i * stride)? % fragments
+		offset := checked(index * 1024)?
+		added := stream.insert(uint64(offset), payload.text(), index == fragments - 1, uint64(total))?
+		fingerprint ^= added
+	}
+	assert(stream.complete() && stream.available().len == total)?
+	tail := stream.available().at(last)?
+	fingerprint = unchecked(fingerprint + uint64(tail))
+	return fingerprint
+}
+
+@private
+func transfer(@borrow_mut b testing.B, fragments usize, stride usize, allocation Allocation) Result {
+	var payload byte[1024]
+	for i, (@borrow_mut c) in payload {
+		c = byte.wrap(i)
+	}
+	total := checked(fragments * 1024)?
+	last := checked(total - 1)?
+	var fingerprint uint64
+	scoped reusable := Receive.new()?
+	for b.loop() {
+		var value uint64
+		if allocation == Allocation.reuse {
+			reusable.reset()?
+			value = feed(reusable, payload, fragments, stride, total, last)?
+		} else {
+			scoped stream := Receive.new(allocation == Allocation.reserve ? total : 0)?
+			value = feed(stream, payload, fragments, stride, total, last)?
+		}
+		fingerprint = unchecked(fingerprint + value)
+	}
+	pattern := stride == 1 ? "ordered" : "reordered"
+	name := switch allocation {
+		.grow => "grow",
+		.reserve => "reserve",
+		.reuse => "reuse",
+	}
+	b.report(f"quic.{pattern}.{name}.{fragments}"?, b.iterations(), int64.wrap(fingerprint))?
+}
+
+@bench
+func reassembly(@borrow_mut b testing.B) Result {
+	sizes := usize[3]{16, 128, 1024}
+	modes := Allocation[3]{Allocation.grow, Allocation.reserve, Allocation.reuse}
+	for blocks in sizes {
+		for mode in modes {
+			transfer(b, blocks, 1, mode)?
+			transfer(b, blocks, 347, mode)?
+		}
+	}
+}

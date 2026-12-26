@@ -3,7 +3,8 @@
 
 import std.testing
 from std.hash.sha256.portable import sha256_bytes
-from std.net.tls.traffic import Suite, Traffic
+from std.net.tls.protocol import Suite
+from std.net.tls.traffic import Traffic
 from bench.common.support.inputs import pattern
 
 @bench
@@ -23,9 +24,9 @@ func portable_hash(@borrow_mut b testing.B) Result {
 
 @private
 func protect(@borrow_mut b testing.B, suite Suite, name string) Result {
-	var secret byte[32]
+	var secret byte[48]
 	var outbound Traffic
-	outbound.install(suite, secret)?
+	outbound.install(suite, secret[..suite.prf().size()])?
 	var data byte[16385]
 	var check uint64
 	header := byte[5]{23, 3, 3, 64, 17}
@@ -44,4 +45,5 @@ func protect(@borrow_mut b testing.B, suite Suite, name string) Result {
 func secure_records(@borrow_mut b testing.B) Result {
 	protect(b, Suite.chacha20, "chacha20-poly1305.16384")?
 	protect(b, Suite.aes128, "aes128-gcm.16384")?
+	protect(b, Suite.aes256, "aes256-gcm.16384")?
 }
