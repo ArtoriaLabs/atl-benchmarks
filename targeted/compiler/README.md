@@ -11,6 +11,7 @@ From the ATL root run
 Each sample launches a fresh process for `check -all src/stdlib` and another
 for `obj -O2 src/compiler`. The check analyzes all target sources without
 linking unused code. The object build includes native code generation.
+Pass an optimization flag after the sample count to change the object build level.
 
 Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 
@@ -25,6 +26,7 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | Mutable payload patterns, HTTP/2 and HPACK | 182.91 ms | 1419.80 ms |
 | QPACK, parameter fields and disjoint slice arguments | 205.97 ms | 1508.24 ms |
 | QUIC packet protection and stream reassembly | 197.74 ms | 1394.99 ms |
+| QUIC sessions, HTTP/3 and streaming QPACK | 239.20 ms | 1397.85 ms |
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and
@@ -34,6 +36,23 @@ On the same source snapshot, 11 pairs before and after the pattern and
 constant borrow changes measured 165.96 → 163.74 ms and 1396.45 → 1381.41 ms.
 Nine pairs around disjoint slice arguments measured 162.90 → 161.97 ms
 and 1417.05 → 1390.31 ms. Analysis and lowering stayed near 977 ms.
+
+## Global initializer order
+
+Windows AMD64, 11 samples of `atl check -timings`. Sum of median resolve
+and analysis/lowering times in ms. The reverse chain is also used to
+compute a fixed array length before ordinary global checking.
+
+| Constants | Forward | Reverse | Shared dependency | Array layout |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 1.07 | 1.07 | 1.18 | 1.63 |
+| 4,096 | 4.24 | 4.36 | 4.79 | 7.15 |
+| 16,384 | 21.49 | 26.64 | 28.14 | 36.27 |
+
+With identical sources, 11 alternating rebuild pairs before and after
+dependency ordering gave 244 → 256 ms for stdlib and 1,490 → 1,458 ms for
+the compiler object. Stdlib wall times varied from 222 to 342 ms. Its
+median resolve and lowering times each increased by less than 1 ms.
 
 ## Dependent method requirements
 
@@ -533,6 +552,7 @@ for cached external comparisons. For self-build comparisons, pass
 
 ```sh
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only constraints --atl-only --samples 12 --out .local-build/perf/constraints.json
+python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only initializers --atl-only --samples 11 --out .local-build/perf/initializers.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only bounds --atl-only --samples 9 --out .local-build/perf/bounds.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only aliases --atl-only --samples 12 --out .local-build/perf/aliases.json
 python -B atl-benchmarks/tools/compiler.py --atl .local-build/toolchain/atl --only sdk --atl-only --samples 17 --out .local-build/perf/sdk.json

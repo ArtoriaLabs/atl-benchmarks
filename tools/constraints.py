@@ -90,7 +90,26 @@ func read_value<T A{depth}>(input T) T.Item => input.read()
 """ + MAIN
 
 
+def initializers(length, order):
+    lines = ["const n0 usize = 0"]
+    for i in range(1, length + 1):
+        lines.append(f"const n{i} = n{i - 1} + 1")
+    if order in ("reverse", "layout"):
+        lines.reverse()
+    elif order == "shared":
+        # One forward reference per term and a common dependency. A
+        # resolver that repeatedly evaluates the suffix becomes quadratic.
+        lines = [f"const n{i} = n{i + 1} + unit" for i in range(length)]
+        lines.extend([f"const n{length} usize = 0", "const unit usize = 1"])
+    root = 0 if order == "shared" else length
+    if order == "layout":
+        lines.insert(0, f"struct Packet {{\n\tvar data byte[n{root}]\n}}")
+    return HEADER + "\n".join(lines) + f"\n\n@pure\nfunc count() usize => n{root}\n"
+
+
 def cases(topic, length):
+    if topic == "initializers":
+        return {order: initializers(length, order) for order in ("forward", "reverse", "shared", "layout")}
     if topic == "aliases":
         return {"shared": shared(length)}
     if topic == "bounds":
@@ -108,6 +127,8 @@ def compare_constraints(args, work, rows):
     if args.baseline:
         tools.insert(0, ("baseline", args.baseline))
     sizes = (8, 12, 15) if args.only == "aliases" else (256, 1024, 4096)
+    if args.only == "initializers":
+        sizes = (1024, 4096, 16384)
     for length in sizes:
         sources = []
         for shape, text in cases(args.only, length).items():

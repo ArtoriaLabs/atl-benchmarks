@@ -1,5 +1,21 @@
 # Mutable maps
 
+## Owned values and fast-build inlining
+
+Windows AMD64, `-O1`, 17 alternating ATL pairs with random integer keys.
+Median ns/op before and after adding `set_owned`, separating growth from
+updates and allowing large leaf expressions in loops. The copy path is
+measured in both builds.
+
+| Operation | Map | GroupedMap |
+| --- | ---: | ---: |
+| Reserved insert | 25.47 → 27.73 | 26.96 → 25.20 |
+| Grow | 44.94 → 44.59 | 41.60 → 42.48 |
+| Hit | 15.09 → 13.02 | 9.87 → 10.09 |
+| Miss | 27.83 → 21.55 | 14.92 → 15.10 |
+| Update | 15.80 → 15.60 | 15.96 → 15.29 |
+| Churn | 123.99 → 125.00 | 93.88 → 95.04 |
+
 ## Index growth and probing
 
 Windows AMD64, `-O1`, 17 alternating ATL pairs. Before map growth changes

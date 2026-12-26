@@ -41,7 +41,7 @@ struct Workload {
 	var library, native Command
 	var checks, builds List<int64>
 
-	func new(compiler, source, output Path, timings bool) {
+	func new(compiler, source, output Path, level string, timings bool) {
 		pending this.library = Command.new(compiler)?
 		pending this.native = Command.new(compiler)?
 		pending this.checks = List<int64>.new()?
@@ -49,7 +49,7 @@ struct Workload {
 		this.library.arg("check")?
 		this.library.arg("-all")?
 		this.native.arg("obj")?
-		this.native.arg("-O2")?
+		this.native.arg(level)?
 		if timings {
 			this.library.arg("-timings")?
 			this.native.arg("-timings")?
@@ -94,8 +94,8 @@ struct Workload {
 
 @private
 func measure() Result<void, Error> {
-	if arg_count() < 2 || arg_count() > 5 {
-		return_err Error.literal("expected compiler path, repository, optional odd sample count, -timings and comparison compiler")
+	if arg_count() < 2 || arg_count() > 6 {
+		return_err Error.literal("expected compiler path, repository, optional odd sample count, -O level, -timings and comparison compiler")
 	}
 	scoped compiler := Path.argument(0)?
 	scoped root := Path.argument(1)?
@@ -103,21 +103,24 @@ func measure() Result<void, Error> {
 	if count % 2 == 0 {
 		return_err Error.literal("use a positive odd sample count")
 	}
-	timings := arg_count() >= 4 && arg(3)? == "-timings"
-	compare := timings ? int32(4) : int32(3)
+	explicit := arg_count() > 3 && (arg(3)?).starts_with("-O")
+	level := explicit ? arg(3)? : "-O2"
+	next := explicit ? int32(4) : int32(3)
+	timings := arg_count() > next && arg(next)? == "-timings"
+	compare := timings ? next + 1 : next
 	if arg_count() > compare + 1 {
-		return_err Error.literal("expected -timings before the comparison compiler")
+		return_err Error.literal("place optimization and timing flags before the comparison compiler")
 	}
 	scoped source := root.join("src")?
 	scoped scratch := root.join(".local-tmp")?
 	scratch.make_dirs()?
 	scoped output := scratch.temporary()?
 	defer output.discard()
-	scoped first := Workload.new(compiler, source, output, timings)?
+	scoped first := Workload.new(compiler, source, output, level, timings)?
 	first.warm()?
 	if arg_count() > compare {
 		scoped other := Path.argument(compare)?
-		scoped second := Workload.new(other, source, output, timings)?
+		scoped second := Workload.new(other, source, output, level, timings)?
 		second.warm()?
 		for i in usize(0)..count {
 			if i % 2 == 0 {

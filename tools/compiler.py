@@ -153,7 +153,7 @@ def self_compile(args, work, rows):
             rows[f"self.{name}.requested_bytes"].append(size)
 
 
-CONSTRAINT_TOPICS = ("constraints", "bounds", "aliases")
+CONSTRAINT_TOPICS = ("constraints", "bounds", "aliases", "initializers")
 
 
 def main():
