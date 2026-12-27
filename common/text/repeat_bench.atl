@@ -9,7 +9,7 @@ func repeat_text(@borrow_mut b testing.B, label, pattern string, copies usize) R
 	for b.loop() {
 		scoped text := pattern.repeat(copies)?
 		if text.len != 0 {
-			checksum = unchecked(checksum + text.len + usize(text[text.len - 1]))
+			checksum = unchecked(checksum + text.len + usize(text.view()[text.len - 1]))
 		}
 	}
 	b.report(label, b.iterations(), int64.wrap(checksum))?

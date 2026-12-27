@@ -51,7 +51,7 @@ func decimal_integers(@borrow_mut b testing.B) Result {
 	scoped sample := measurements()?
 	for b.loop() {
 		scoped output := json.encode(sample.readings)?
-		inside := output.at(123)?
+		inside := output.view().at(123)?
 		b.checksum = unchecked(b.checksum + int64.wrap(output.len) + inside)
 	}
 }
@@ -61,7 +61,7 @@ func escaped_text(@borrow_mut b testing.B) Result {
 	scoped text := "scene\t\"label\"\npath\\\x01".repeat(64)?
 	for b.loop() {
 		scoped output := json.encode(text)?
-		inside := output.at(123)?
+		inside := output.view().at(123)?
 		b.checksum = unchecked(b.checksum + int64.wrap(output.len) + inside)
 	}
 }

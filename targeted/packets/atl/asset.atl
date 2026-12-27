@@ -8,7 +8,6 @@ from std.generics import Any, Default
 // No internal packages or unchecked access to the record layout.
 import std.attributes as meta
 from std.errors import CommonError
-from std.text.utf8 import validate
 
 @meta.attribute(usage: meta.AttributeUsage.structure)
 struct record {}
@@ -24,10 +23,10 @@ struct field {}
 const depth_limit int64 = 96
 
 @inline
-func encode<T Any>(@borrow value T) Result<@owned string> => meta.read<field>(value, write)
+func encode<T Any>(@borrow value T) Result<@owned bytes> => meta.read<field>(value, write)
 
 @inline
-func decode<T Default>(data string) Result<@owned T> => meta.create<T, field>(data, read)
+func decode<T Default>(data byte[]) Result<@owned T> => meta.create<T, field>(data, read)
 
 @private @no_heap
 func check_list(info meta.FieldType) Result {
@@ -40,10 +39,10 @@ func check_list(info meta.FieldType) Result {
 }
 
 @private
-func write(view meta.RecordView<field>) Result<@owned string> {
+func write(view meta.RecordView<field>) Result<@owned bytes> {
 	pending out := List<uint8>.new(128)?
 	write_record(out, view, 0)?
-	return move(out).take_string()
+	return out
 }
 
 @private
@@ -76,7 +75,6 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, dept
 				out.append(value.as_bool()? ? uint8(1) : uint8(0))?
 			case meta.Kind.text:
 				text := value.as_string()?
-				validate(text)?
 				append_le(out, uint32.try_from(text.len)?)?
 				out.extend(text)?
 			case meta.Kind.record:
@@ -93,11 +91,11 @@ func write_record(@borrow_mut out List<uint8>, view meta.RecordView<field>, dept
 }
 
 @private
-func read(@borrow_mut view meta.MutableRecordView<field>, data string) Result =>
+func read(@borrow_mut view meta.MutableRecordView<field>, data byte[]) Result =>
 	read_record(view, data, 0)?
 
 @private
-func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, depth int64) Result {
+func read_record(@borrow_mut view meta.MutableRecordView<field>, data byte[], depth int64) Result {
 	if depth >= depth_limit {
 		return_err CommonError.CapacityExceeded
 	}
@@ -144,8 +142,7 @@ func read_record(@borrow_mut view meta.MutableRecordView<field>, data string, de
 				end := checked(pos + size)?
 				text := data.slice(pos, end)?
 				if row.kind() == meta.Kind.text {
-					validate(text)?
-					row.set_string(text)?
+					row.set_string(string.from_utf8(text)?)?
 				} else {
 					child := meta.project_mut<field>(row.edit_record()?)?
 					read_record(child, text, depth.wrap_add(1))?

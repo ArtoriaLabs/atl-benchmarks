@@ -27,7 +27,7 @@ const sizes = int64[12]{
 #endif
 #endif
 #endif
-func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64> {
+func hash_input(@borrow_mut b testing.B, input byte[], blake bool) Result<uint64> {
 	var checksum uint64
 	if blake {
 		for b.loop() {
@@ -57,7 +57,7 @@ func hash_input(@borrow_mut b testing.B, input string, blake bool) Result<uint64
 	return checksum
 }
 
-func measure(@borrow_mut b testing.B, input string, blake bool) Result {
+func measure(@borrow_mut b testing.B, input byte[], blake bool) Result {
 #ifdef HEX
 	label := blake ? "b3-hex" : "sha-hex"
 #else

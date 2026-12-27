@@ -3,6 +3,7 @@
 
 // Run with a fresh directory under .local-tmp, then build that directory
 // repeatedly with -timings. Every file contributes to the final checksum.
+from std.text import StringBuilder
 from bench.common.support.inputs import lengths
 from std.fs.path import Path
 
@@ -22,16 +23,16 @@ func leaf(path Path, id int64, padding string) Result {
 func group(root Path, index int64, padding string) Result<int64> {
 	scoped path := root.join(f"g{index}"?)?
 	path.make_dirs()?
-	scoped imports := List<uint8>.new()?
-	scoped body := List<uint8>.new()?
+	scoped imports := StringBuilder.new()?
+	scoped body := StringBuilder.new()?
 	var sum int64
 	for j in int64(0)..width {
 		id := index.wrap_mul(width).wrap_add(j)
 		sum = sum.wrap_add(id)
 		scoped file := f"item{j}.atl"?
 		leaf(checked(path / file)?, id, padding)?
-		imports.extend(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
-		body.extend(f"    total = total.wrap_add(v{j}())\n"?)?
+		imports.append_text(f"from sample.g{index}.item{j} import value as v{j}\n"?)?
+		body.append_text(f"    total = total.wrap_add(v{j}())\n"?)?
 	}
 	(checked(path / "group.atl")?).write_text(f"{imports.text()}\n@pure\nfunc value() int64 {{\n    var total int64\n{body.text()}    return total\n}}\n"?)?
 	return sum
@@ -58,13 +59,13 @@ func run() Result<void, Error> {
 	}
 	(checked(root / "atl.mod")?).write_text("module sample\n")?
 	scoped padding := "x".repeat(8192)?
-	scoped imports := List<uint8>.new()?
-	scoped body := List<uint8>.new()?
+	scoped imports := StringBuilder.new()?
+	scoped body := StringBuilder.new()?
 	var expected int64
 	for i in int64(0)..groups {
 		expected = expected.wrap_add(group(root, i, padding)?)
-		imports.extend(f"from sample.g{i}.group import value as g{i}\n"?)?
-		body.extend(f"    total = total.wrap_add(g{i}())\n"?)?
+		imports.append_text(f"from sample.g{i}.group import value as g{i}\n"?)?
+		body.append_text(f"    total = total.wrap_add(g{i}())\n"?)?
 	}
 	(checked(root / "main.atl")?).write_text(f"{imports.text()}\n@pure\nfunc main() int32 {{\n    var total int64\n{body.text()}    return total == {expected} ? 0 : 1\n}}\n"?)?
 	println(groups * (width + 1) + 1, "sources in", root)

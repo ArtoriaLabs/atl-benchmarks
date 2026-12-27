@@ -12,7 +12,7 @@ func asset_encode(@borrow_mut b testing.B) Result {
 	scoped packet := json.decode<Packet>(payload)?
 	scoped expected := binary.encode(packet)?
 	scoped actual := asset.encode(packet)?
-	assert(actual == expected)?
+	assert(actual.view() == expected.view())?
 	for b.loop() {
 		wire := asset.encode(packet)?
 		b.checksum = b.checksum.wrap_add(wire.len)
@@ -26,7 +26,7 @@ func asset_decode(@borrow_mut b testing.B) Result {
 	scoped wire := binary.encode(sample)?
 	scoped decoded := asset.decode<Packet>(wire)?
 	scoped actual := binary.encode(decoded)?
-	assert(actual == wire)?
+	assert(actual.view() == wire.view())?
 	for b.loop() {
 		packet := asset.decode<Packet>(wire)?
 		b.checksum = b.checksum.wrap_add(packet.checksum())

@@ -4,10 +4,10 @@
 // Approximate the distribution of ATL source sizes, in bytes.
 const lengths = usize[10]{523, 971, 1553, 1987, 2466, 3048, 3726, 4369, 5234, 7595}
 
-func pattern(size usize) Result<@owned string> {
+func pattern(size usize) Result<@owned bytes> {
 	pending data := List<uint8>.new(size)?
 	for i in 0..size {
 		data.append_reserved(uint8.wrap(i % 251))?
 	}
-	return move(data).take_string()
+	return data
 }

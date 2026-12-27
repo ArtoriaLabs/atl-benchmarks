@@ -21,7 +21,7 @@ func reuse(@borrow_mut b testing.B, rows usize, recent bool) Result {
 		fields.add("x-market", path)?
 		section.clear()
 		encoder.encode(0, fields, section, control)?
-		_ = encoder.consume("\x80")?
+		_ = encoder.consume(b"\x80")?
 	}
 	assert(encoder.known() == uint64(rows))?
 	control.clear()
@@ -38,7 +38,7 @@ func reuse(@borrow_mut b testing.B, rows usize, recent bool) Result {
 	for b.loop() {
 		section.clear()
 		encoder.encode(0, fields, section, control)?
-		_ = encoder.consume("\x80")?
+		_ = encoder.consume(b"\x80")?
 		check = unchecked(check + uint64(section.len))
 	}
 	assert(control.len == 0 && encoder.pending_sections() == 0)?

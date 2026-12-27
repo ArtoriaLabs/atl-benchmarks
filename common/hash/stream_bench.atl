@@ -16,7 +16,7 @@ const (
 #ifndef OS_WINDOWS
 @no_heap
 #endif
-func scan(input string, start usize, blake bool) Result<uint64> {
+func scan(input byte[], start usize, blake bool) Result<uint64> {
 	var sum uint64
 	pos := start
 	for i in int64(0)..repetitions {

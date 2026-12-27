@@ -18,7 +18,7 @@ func feed(@borrow_mut stream Receive, @borrow payload byte[1024], fragments, str
 	for i in usize(0)..fragments {
 		index := checked(i * stride)? % fragments
 		offset := checked(index * 1024)?
-		added := stream.insert(uint64(offset), payload.text(), index == fragments - 1, uint64(total))?
+		added := stream.insert(uint64(offset), payload.view(), index == fragments - 1, uint64(total))?
 		fingerprint ^= added
 	}
 	assert(stream.complete() && stream.available().len == total)?
