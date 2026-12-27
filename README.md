@@ -57,6 +57,17 @@ result consumption and cleanup. The caller counts toward the worker limit.
 Each wait requests 2 ms. Actual sleep length depends on the OS timer.
 The identity case isolates the overhead of scheduling and result storage.
 
+## ASCII identifier prefixes
+
+Run `atl bench -verify-ir -O3 -count 7 -time 200ms -mem atl-benchmarks/common/text/ascii_bench.atl`.
+Each iteration checks eight prefixes with a combined length of 42 bytes.
+Windows AMD64, CPU 4, median ns per prefix after warmup, no allocations.
+
+| Scan | Indirect callback | Specialized callback and direct branches |
+| --- | ---: | ---: |
+| `AsciiString.take_while` | 18.58 | 9.17 |
+| Handwritten loop | 9.62 | 7.79 |
+
 ## Text cursors
 
 Windows AMD64, median ns per pass through 96 rows or UTF-8 groups.

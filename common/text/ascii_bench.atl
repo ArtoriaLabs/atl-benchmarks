@@ -1,0 +1,44 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Scan the same identifier prefixes through a local loop and a typed
+// callback. Include separators, high bytes and complete inputs.
+
+import std.testing
+from std.text import AsciiChar, AsciiString
+
+@private @pure @inline
+func accepts(c AsciiChar) bool => c == '_' || c.is_alphanumeric()
+
+@private @pure @inline
+func manual(data byte[]) usize {
+	for i, c in data {
+		if c != '_' && !c.is_ascii_letter() && !c.is_ascii_digit() {
+			return i
+		}
+	}
+	return data.len
+}
+
+@private
+func scan(@borrow_mut b testing.B, typed bool) Result =>
+	measure(b, typed, "a ", "var", "speed_01=", "node_123_abc尾", "_x2,", "position.y", "3d", "index++")
+
+@private
+func measure(@borrow_mut b testing.B, typed bool, @vararg samples string[]) Result {
+	var total usize
+	for b.loop() {
+		for s in samples {
+			count := typed ? AsciiString.take_while(s.view(), accepts).len : manual(s.view())
+			total = unchecked(total + count)
+		}
+	}
+	assert(total == checked(usize(b.iterations()) * 42)?)?
+	b.report(typed ? "typed" : "manual", checked(b.iterations() * 8)?, int64.wrap(total))?
+}
+
+@bench
+func callback(@borrow_mut b testing.B) Result => scan(b, true)
+
+@bench
+func direct(@borrow_mut b testing.B) Result => scan(b, false)

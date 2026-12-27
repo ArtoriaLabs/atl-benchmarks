@@ -27,6 +27,8 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | QPACK, parameter fields and disjoint slice arguments | 205.97 ms | 1508.24 ms |
 | QUIC packet protection and stream reassembly | 197.74 ms | 1394.99 ms |
 | QUIC sessions, HTTP/3 and streaming QPACK | 239.20 ms | 1397.85 ms |
+| UTF-8 text, byte views and indexed scalar cursors | 358.39 ms | 1467.94 ms |
+| Bounded ASCII characters and typed identifier scans | 364.22 ms | 1505.58 ms |
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and

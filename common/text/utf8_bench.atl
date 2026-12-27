@@ -6,7 +6,7 @@ from std.text.utf8 import valid
 
 // Each pass reads 4096 bytes. The invalid sample fails in the last scalar.
 @private
-func validate_text(@borrow_mut b testing.B, text, name string, expected bool) Result {
+func validate_text(@borrow_mut b testing.B, text byte[], name string, expected bool) Result {
 	assert(text.len == 4096)?
 	var matched int64
 	for b.loop() {
@@ -33,5 +33,5 @@ func mixed(@borrow_mut b testing.B) Result {
 @bench
 func truncated(@borrow_mut b testing.B) Result {
 	scoped text := "🌊a".repeat(820)?
-	validate_text(b, text.prefix(4096), "truncated", false)?
+	validate_text(b, text.view().prefix(4096), "truncated", false)?
 }
