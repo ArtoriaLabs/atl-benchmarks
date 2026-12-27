@@ -16,6 +16,7 @@ VARIANTS = {
     "maps": ["grouped", "flat"],
     "small-maps": ["fixed", "small"],
     "lists": [],
+    "order": [],
     "frozen": [],
 }
 
@@ -54,12 +55,14 @@ def build(args, work, target, comparisons):
             label = name
             if variant:
                 label = variant if name == "current" else f"{variant}_baseline"
-            programs[label] = build_atl(tool, variant, entry, work / label, work / "cache", target)
+            programs[label] = build_atl(tool, variant, entry, work / label, work / "cache", target, args.opt)
     return programs
 
 
-def build_atl(tool, variant, entry, path, cache, target):
+def build_atl(tool, variant, entry, path, cache, target, opt=None):
     flags = ["-D", variant.upper()] if variant else []
+    if opt:
+        flags.append("-" + opt)
     commands = []
     for suffix, mode in (("", []), ("-mem", ["-mem"])):
         binary = path.with_name(path.name + suffix + EXE)
@@ -117,6 +120,8 @@ def main():
     parser.add_argument("topic", choices=VARIANTS)
     parser.add_argument("--atl", required=True, type=absolute)
     parser.add_argument("--baseline", type=absolute)
+    parser.add_argument("--opt", choices=("O0", "O1", "O2", "O3", "Os"),
+                        help="optimization level for both ATL builds")
     parser.add_argument("--samples", type=positive, default=7)
     parser.add_argument("--out", type=Path, required=True)
     target_option(parser)

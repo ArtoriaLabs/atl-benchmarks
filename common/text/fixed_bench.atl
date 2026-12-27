@@ -1,0 +1,49 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.text import FixedAsciiString, StringBuffer, StringBuilder
+
+const method FixedAsciiString<3> = "GET"
+const target = " /v1/prices/€"
+const suffix = " HTTP/1.1\r\n"
+const request = "GET /v1/prices/€ HTTP/1.1\r\n"
+
+// Validate the complete line on every iteration. All three cases use
+// the same text inputs and start with an empty destination.
+@bench
+func inline_storage(@borrow_mut b testing.B) Result {
+	for b.loop() {
+		var line StringBuffer<64>
+		line.append_text(method.text())?
+		line.append_text(target)?
+		line.append_text(suffix)?
+		assert(line.text() == request)?
+	}
+	b.report("line.inline", b.iterations(), b.iterations())?
+}
+
+@bench
+func reused_storage(@borrow_mut b testing.B) Result {
+	scoped line := StringBuilder.with_capacity(64)?
+	for b.loop() {
+		line.clear()
+		line.append_text(method.text())?
+		line.append_text(target)?
+		line.append_text(suffix)?
+		assert(line.text() == request)?
+	}
+	b.report("line.reuse", b.iterations(), b.iterations())?
+}
+
+@bench
+func owned_storage(@borrow_mut b testing.B) Result {
+	for b.loop() {
+		scoped line := StringBuilder.with_capacity(64)?
+		line.append_text(method.text())?
+		line.append_text(target)?
+		line.append_text(suffix)?
+		assert(line.text() == request)?
+	}
+	b.report("line.owned", b.iterations(), b.iterations())?
+}

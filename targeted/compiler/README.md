@@ -29,6 +29,10 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | QUIC sessions, HTTP/3 and streaming QPACK | 239.20 ms | 1397.85 ms |
 | UTF-8 text, byte views and indexed scalar cursors | 358.39 ms | 1467.94 ms |
 | Bounded ASCII characters and typed identifier scans | 364.22 ms | 1505.58 ms |
+| Generic borrowed storage and typed split indexes | 385.00 ms | 1537.37 ms |
+| Fixed text, literal operators and constant records | 408.49 ms | 1625.10 ms |
+| Optional collection metadata | 368.35 ms | 1474.09 ms |
+| Ordering, callback specialization and counted updates | 389.26 ms | 1659.27 ms |
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and
@@ -38,6 +42,10 @@ On the same source snapshot, 11 pairs before and after the pattern and
 constant borrow changes measured 165.96 → 163.74 ms and 1396.45 → 1381.41 ms.
 Nine pairs around disjoint slice arguments measured 162.90 → 161.97 ms
 and 1417.05 → 1390.31 ms. Analysis and lowering stayed near 977 ms.
+Seven pairs before and after fixed text on identical input measured
+361.04 → 361.51 ms and 1457.82 → 1458.47 ms.
+For the ordering changes, seven pairs on identical sources measured
+357.65 → 356.54 ms and 1484.31 → 1459.47 ms.
 
 ## Global initializer order
 

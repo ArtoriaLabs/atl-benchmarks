@@ -68,6 +68,18 @@ Windows AMD64, CPU 4, median ns per prefix after warmup, no allocations.
 | `AsciiString.take_while` | 18.58 | 9.17 |
 | Handwritten loop | 9.62 | 7.79 |
 
+## Bounded text
+
+Run `atl bench -verify-ir -O3 -count 7 -time 165ms -mem atl-benchmarks/common/text/fixed_bench.atl`.
+Each iteration constructs and compares one request line in three appends.
+Windows AMD64, CPU 4, medians after warmup.
+
+| Destination | ns/line | Heap bytes/line | Allocations/line |
+| --- | ---: | ---: | ---: |
+| `StringBuffer<64>` | 20.22 | 0 | 0 |
+| Reused `StringBuilder` | 28.45 | 0 | 0 |
+| New `StringBuilder` | 79.85 | 64 | 1 |
+
 ## Text cursors
 
 Windows AMD64, median ns per pass through 96 rows or UTF-8 groups.
@@ -85,19 +97,20 @@ inlining changes, 15 alternating `-O2` pairs of 13,000 passes gave
 6,059 → 4,012 ns for lines, 7,330 → 3,504 ns for fields, 5,792 → 3,783 ns
 for comma splits and 3,772 → 1,523 ns for scalars.
 
-`atl bench -verify-ir -O2 -raw -n 5500 atl-benchmarks/common/text/parts_bench.atl`
+`atl bench -verify-ir -O3 -mem -raw -time 160ms atl-benchmarks/common/text/parts_bench.atl`
 uses a 352-byte row with 64 nonempty fields and a trailing empty field.
-Median ns over 15 pairs before and after the counting and collection changes.
-The indexed lookup reuses an array built outside the timed loop.
+Windows AMD64, CPU 4, median ns over nine alternating pairs. The indexed
+lookup reuses an array built outside the timed loop. Both indexes allocate
+one 1,040-byte block. Saving views checks scalar boundaries once per field.
 
-| Operation | Before | After |
+| Operation | Byte offsets | Borrowed views |
 | --- | ---: | ---: |
-| Read the second field lazily | 42.3 | 42.8 |
-| Read 64 fields in shuffled order, lazy | 40,875 | 40,594 |
-| Same reads with a saved index | 162 | 161 |
-| Build and destroy the index | 1,820 | 1,584 |
-| Clone all fields into independent strings | 5,381 | 5,039 |
-| Join with a new separator | 2,202 | 1,719 |
+| Read the second field lazily | 46.0 | 46.0 |
+| Read 64 fields in shuffled order, lazy | 37,670 | 38,574 |
+| Same reads with a saved index | 792 | 114 |
+| Build and destroy the index | 1,224 | 1,502 |
+| Clone all fields into independent strings | 4,964 | 5,089 |
+| Join with a new separator | 2,133 | 2,249 |
 
 `utf8_bench.atl` in the same folder uses the same flags and validates
 4,096 bytes per pass. Median ns on the same host.

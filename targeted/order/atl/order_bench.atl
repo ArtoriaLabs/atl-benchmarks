@@ -1,0 +1,96 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.contracts import requires
+#ifndef ALL_ORDERS
+from std.errors import CommonError
+#endif
+from std.collections.order import sort, stable_sort, is_sorted
+#ifdef ALL_ORDERS
+from std.collections.order import heap_sort, radix_sort, insertion_sort, binary_insertion_sort
+#endif
+
+enum Distribution: byte {
+	@default random, repeated, ordered, reversed, near
+}
+
+enum Method: byte {
+	@default intro, stable, heap, radix, insertion, binary
+}
+
+@requires(i <= 32768)
+@pure
+func sample(i usize, which Distribution, seed uint32) int32 => switch which {
+	Distribution.ordered => int32(i),
+	Distribution.reversed => -int32(i),
+	Distribution.near => int32(i) ^ (i % 16 < 2 ? 1 : 0),
+	Distribution.repeated => int32(seed >> 27),
+	Distribution.random => int32.wrap(seed),
+}
+
+func measure(@borrow_mut b testing.B, label, kind string, source int32[], rounds usize, method Method) Result {
+	scoped data := List<int32>.new(source.len)?
+	var sum int64
+	b.start()?
+	for round in 0..rounds {
+		data.clear()
+		data.extend(source)?
+		switch method {
+			case Method.intro:
+				sort(data.view_mut())
+			case Method.stable:
+				stable_sort(data.view_mut())?
+#ifdef ALL_ORDERS
+			case Method.heap:
+				heap_sort(data.view_mut())
+			case Method.radix:
+				radix_sort(data.view_mut())?
+			case Method.insertion:
+				insertion_sort(data.view_mut())
+			case Method.binary:
+				binary_insertion_sort(data.view_mut())
+#else
+			default:
+				return_err CommonError.InvalidArgument
+#endif
+		}
+		if source.len > 0 {
+			item := data.at(round % source.len)?
+			sum = checked(sum + int64(item))?
+		}
+	}
+	b.report(label, int64.try_from(checked(rounds * source.len)?)?, sum, kind)?
+	assert(is_sorted(data.view()))?
+}
+
+@requires(count <= 32768)
+func bench_input(@borrow_mut b testing.B, label string, count, rounds usize, which Distribution) Result {
+	scoped source := List<int32>.new(count)?
+	var seed uint32 = 1729
+	for i in usize(0)..count {
+		seed = unchecked(1664525 * seed + 1013904223)
+		value := sample(i, which, seed)
+		source.push(value)
+	}
+	measure(b, label, "intro", source.view(), rounds, Method.intro)?
+	measure(b, label, "stable", source.view(), rounds, Method.stable)?
+#ifdef ALL_ORDERS
+	measure(b, label, "heap", source.view(), rounds, Method.heap)?
+	measure(b, label, "radix", source.view(), rounds, Method.radix)?
+	if count <= 64 {
+		measure(b, label, "insertion", source.view(), rounds, Method.insertion)?
+		measure(b, label, "binary", source.view(), rounds, Method.binary)?
+	}
+#endif
+}
+
+@bench
+func distributions(@borrow_mut b testing.B) Result {
+	bench_input(b, "small", 32, 16384, Distribution.random)?
+	bench_input(b, "near", 32, 16384, Distribution.near)?
+	bench_input(b, "shuffled", 32768, 12, Distribution.random)?
+	bench_input(b, "repeated", 32768, 12, Distribution.repeated)?
+	bench_input(b, "ordered", 32768, 32, Distribution.ordered)?
+	bench_input(b, "reversed", 32768, 32, Distribution.reversed)?
+}
