@@ -1,0 +1,94 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.database.sqlite3 import Database, Value
+import std.testing
+
+@private const insert_sql = "INSERT INTO contacts(id,phone,revision) VALUES(?,?,0)"
+
+@private
+func create() Result<@owned Database> {
+	pending db := Database.memory()?
+	db.exec_script("CREATE TABLE contacts(id INTEGER PRIMARY KEY, phone TEXT NOT NULL, revision INTEGER); CREATE INDEX phone ON contacts(phone)")?
+	return move(db)
+}
+
+@private
+func measure_inserts(@borrow_mut b testing.B, count int64) Result {
+	scoped db := create()?
+	scoped single := db.prepare(insert_sql)?
+	scoped batch := db.batch(insert_sql)?
+	scoped label := f"insert-{count}"?
+	db.begin()?
+	b.start()?
+	for i in int64(1)..checked(count + 1)? {
+		scoped phone := f"555{i}"?
+		single.bind(1, Value.Integer(i))?
+		single.bind(2, Value.Text(phone))?
+		db.execute_prepared(single)?
+	}
+	b.report(label, count, db.total_changes(), "prepared")?
+	db.rollback()?
+	db.begin()?
+	previous := db.total_changes()
+	b.start()?
+	for i in int64(1)..checked(count + 1)? {
+		scoped phone := f"555{i}"?
+		batch.append(Value.Integer(i), Value.Text(phone))?
+	}
+	db.execute_many(batch)?
+	b.report(label, count, checked(db.total_changes() - previous)?, "batch")?
+	db.commit()?
+}
+
+@private
+func measure_index(@borrow_mut b testing.B, count int64) Result {
+	scoped db := create()?
+	scoped batch := db.batch(insert_sql)?
+	for i in int64(1)..checked(count + 1)? {
+		scoped phone := f"555{i}"?
+		batch.append(Value.Integer(i), Value.Text(phone))?
+	}
+	db.execute_many(batch)?
+	scoped by_id := db.prepare("SELECT id FROM contacts WHERE id=?")?
+	scoped by_phone := db.prepare("SELECT id FROM contacts WHERE phone=?")?
+	scoped update := db.prepare("UPDATE contacts SET revision=revision+1 WHERE id=?")?
+	scoped label := f"lookup-{count}"?
+	var ids, phones int64
+	b.start()?
+	for i in int64(1)..65 {
+		by_id.bind(1, Value.Integer(i))?
+		scoped rows := db.query_prepared(by_id)?
+		id := (rows.at(0)?).integer(0)?
+		ids = checked(ids + id)?
+	}
+	b.report(label, 64, ids, "primary")?
+	b.start()?
+	for i in int64(1)..65 {
+		scoped phone := f"555{i}"?
+		by_phone.bind(1, Value.Text(phone))?
+		scoped rows := db.query_prepared(by_phone)?
+		id := (rows.at(0)?).integer(0)?
+		phones = checked(phones + id)?
+	}
+	b.report(label, 64, phones, "secondary")?
+	assert(phones == ids)?
+	db.begin()?
+	start := db.total_changes()
+	b.start()?
+	for i in int64(1)..17 {
+		update.bind(1, Value.Integer(i))?
+		db.execute_prepared(update)?
+	}
+	b.report(label, 16, checked(db.total_changes() - start)?, "update")?
+	db.commit()?
+	scoped result := db.query("SELECT SUM(revision) FROM contacts")?
+	assert((result.at(0)?).integer(0)? == 16)?
+}
+
+@bench
+func sqlite(@borrow_mut b testing.B) Result {
+	measure_inserts(b, 256)?
+	measure_index(b, 128)?
+	measure_index(b, 2048)?
+}
