@@ -1,0 +1,35 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.math.statistics.rolling import Measure, Metric
+
+@private
+func measure(@borrow_mut b testing.B, values float64[], @borrow_mut output float64[],
+		width usize, op Measure, name string) Result {
+	scoped label := f"trailing-{width}"?
+	b.start()?
+	op.trailing_into(values, width, output, min_periods: 1)?
+	checksum := int64.wrap((output.at(checked(output.len - 1)?)?).bits())
+	b.report(label, int64.try_from(values.len)?, checksum, name)?
+}
+
+@bench
+func statistics(@borrow_mut b testing.B) Result {
+	const size usize = 16384
+	scoped input := List<float64>.new(size)?
+	scoped output := List<float64>.new(size)?
+	output.resize(size)?
+	for i in usize(0)..size {
+		input.append_reserved(float64(checked(i * 37)? % 2053))?
+	}
+	var widths usize[2]
+	widths[0] = 32
+	widths[1] = 4096
+	for width in widths {
+		measure(b, input.view(), output.view_mut(), width, Measure{metric: Metric.mean}, "mean")?
+		measure(b, input.view(), output.view_mut(), width, Measure{metric: Metric.variance}, "variance")?
+		measure(b, input.view(), output.view_mut(), width, Measure{metric: Metric.max}, "max")?
+		measure(b, input.view(), output.view_mut(), width, Measure{metric: Metric.quantile, fraction: 0.5}, "median")?
+	}
+}

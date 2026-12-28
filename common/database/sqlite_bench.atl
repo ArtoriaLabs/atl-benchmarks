@@ -84,6 +84,12 @@ func measure_index(@borrow_mut b testing.B, count int64) Result {
 	db.commit()?
 	scoped result := db.query("SELECT SUM(revision) FROM contacts")?
 	assert((result.at(0)?).integer(0)? == 16)?
+	scoped window := db.prepare("SELECT max(id) OVER w, median(id) OVER w FROM contacts WINDOW w AS (ORDER BY id ROWS 62 PRECEDING)")?
+	b.start()?
+	scoped values := db.query_prepared(window)?
+	last := values.at(checked(values.len - 1)?)?
+	b.report(label, count, last.integer(0)?, "window")?
+	assert(last.real(1)? == float64(count) - 31.0)?
 }
 
 @bench
