@@ -33,6 +33,9 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | Fixed text, literal operators and constant records | 408.49 ms | 1625.10 ms |
 | Optional collection metadata | 368.35 ms | 1474.09 ms |
 | Ordering, callback specialization and counted updates | 389.26 ms | 1659.27 ms |
+| Generic attribute evaluation and static value reuse | 403.40 ms | 1667.62 ms |
+| Inverse AES rounds and IGE (11 runs) | 370.58 ms | 1486.21 ms |
+| UTF-16 and conditional vector reductions (11 runs) | 400.79 ms | 1529.63 ms |
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and
@@ -46,6 +49,11 @@ Seven pairs before and after fixed text on identical input measured
 361.04 → 361.51 ms and 1457.82 → 1458.47 ms.
 For the ordering changes, seven pairs on identical sources measured
 357.65 → 356.54 ms and 1484.31 → 1459.47 ms.
+For generic attribute evaluation, 25 alternating library checks on the same
+sources measured 353.09 → 350.35 ms and 1082 → 1073 million CPU cycles.
+The first seven runs with IGE measured 567.29 and 1822.92 ms. With the
+same compiler binary, 19 alternating library checks showed a median
+paired change of +0.35% in CPU cycles and −0.03% in analysis time.
 
 ## Global initializer order
 

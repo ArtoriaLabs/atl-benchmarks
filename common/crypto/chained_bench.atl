@@ -1,0 +1,34 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.errors import CommonError
+from std.crypto.aes import Aes256
+import std.crypto.aes.ige
+
+// Time the two directions separately. Keep the chaining state between
+// calls so the next iteration depends on the entire previous buffer.
+@bench
+func chained_blocks(@borrow_mut b testing.B) Result {
+	var key, iv byte[32]
+	var data byte[16384]
+	cipher := Aes256.keyed(key)
+	const sizes = usize[3]{64, 1024, 16384}
+	for size in sizes {
+		if size > data.len {
+			return_err CommonError.Bounds
+		}
+		@borrow_mut part := data[..size]
+		var check uint64
+		for b.loop() {
+			ige.encrypt(cipher, iv, part)?
+			check = unchecked(check + iv[0])
+		}
+		b.report(f"aes256-ige.encrypt.{size}"?, b.iterations(), int64.wrap(check))?
+		for b.loop() {
+			ige.decrypt(cipher, iv, part)?
+			check = unchecked(check + iv[16])
+		}
+		b.report(f"aes256-ige.decrypt.{size}"?, b.iterations(), int64.wrap(check))?
+	}
+}

@@ -121,6 +121,16 @@ one 1,040-byte block. Saving views checks scalar boundaries once per field.
 | Mixed scripts | 8,464 | 8,447 | 6,855 |
 | Truncated final scalar | 8,185 | 7,270 | 5,975 |
 
+`atl bench -O3 -verify-ir -raw -time 140ms atl-benchmarks/common/text/utf16_bench.atl`
+counts UTF-16 units in 4,096 bytes of valid UTF-8. Windows AMD64,
+CPU 4, median ns over nine alternating runs of the same counting loop.
+
+| Input | Scalar | Vectorized |
+| --- | ---: | ---: |
+| ASCII | 3,850 | 363 |
+| Mixed scripts | 4,679 | 387 |
+| Supplementary scalars | 3,872 | 353 |
+
 ## String interpolation
 
 Windows AMD64, median ns per string over 23 alternating pairs, including
@@ -315,6 +325,22 @@ The second includes CPU dispatch, lane packing and register propagation.
 | AES-128-GCM | 647.28 | 38.37 |
 | AES-256-GCM | 648.56 | 39.85 |
 | ChaCha20-Poly1305 | 99.43 | 101.85 |
+
+### AES-IGE
+
+`atl bench -O3 -verify-ir -raw -time 140ms atl-benchmarks/common/crypto/chained_bench.atl`
+
+Windows AMD64, CPU 4, seven samples. Median µs per buffer including
+the chaining state update. The expanded encryption key is reused.
+
+| Size | Encrypt | Decrypt |
+| ---: | ---: | ---: |
+| 64 B | 0.055 | 0.088 |
+| 1 KiB | 0.830 | 0.935 |
+| 16 KiB | 12.91 | 14.43 |
+
+Seven alternating TLS runs before and after the inverse rounds measured
+36.96 → 36.68 µs for AES-128-GCM and 37.92 → 38.08 µs for AES-256-GCM.
 
 ### HTTP header compression
 
