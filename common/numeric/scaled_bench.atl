@@ -1,0 +1,42 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.errors import CommonError
+from std.math.decimal import Decimal
+
+@bench
+func parse_price(@borrow_mut b testing.B) Result {
+	prices(b,
+		"67581.20", "0.004215", "0.100000000000000001", "0.00000001",
+		"-143.108", "228961110.00", "2", "101.230900",
+	)?
+}
+
+@private
+func prices(@borrow_mut b testing.B, @vararg samples string[]) Result {
+	var total Decimal
+	for b.loop() {
+		for price in samples {
+			total = total.try_add(Decimal.parse(price)?)?
+		}
+	}
+	var digits byte[41]
+	text := total.format_into(digits)?
+	iterations := b.iterations()
+	b.report("scaled.parse", checked(iterations * 8)?, int64(text.len))?
+}
+
+@bench
+func exact_arithmetic(@borrow_mut b testing.B) Result {
+	volume := Decimal.parse("0.004215")?
+	price := Decimal.parse("67581.20")?
+	for b.loop() {
+		cost := price.try_mul(volume)?
+		price = cost.try_div(volume)?
+	}
+	if price != Decimal.parse("67581.20")? {
+		return_err CommonError.AssertionFailed
+	}
+	b.report("scaled.product_quotient", b.iterations(), 1)?
+}

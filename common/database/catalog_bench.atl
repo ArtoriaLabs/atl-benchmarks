@@ -1,0 +1,63 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.database.sqlite3 import Database, Value
+from std.database.sqlite3.btree.vacuum.roots import empty
+from std.database.sqlite3.pager.core import Pager
+from std.database.sqlite3.schema.catalog import Catalog
+from std.database.sqlite3.syntax.keywords import Kind
+import std.testing
+
+// Build the empty trees in a single pass. Replaying thousands of separate
+// DDL transactions here would measure schema writes during benchmark setup.
+@private
+func database(count usize) Result<@owned Database> {
+	scoped pager := Pager.memory(512)?
+	scoped schema := Catalog.new()?
+	for i in usize(0)..count {
+		scoped table := f"t{i}"?
+		scoped key := f"sqlite_autoindex_t{i}_1"?
+		scoped index := f"i{i}"?
+		scoped create := f"CREATE TABLE t{i}(a integer primary key,b text,c text unique)"?
+		scoped secondary := f"CREATE INDEX i{i} ON t{i}(b)"?
+		schema.add(Kind.table_kw, table, table, empty(pager, false)?, Value.Text(create))?
+		schema.add(Kind.index_kw, key, table, empty(pager, true)?, Value.Null)?
+		schema.add(Kind.index_kw, index, table, empty(pager, true)?, Value.Text(secondary))?
+	}
+	schema.save_to(pager)?
+	pager.commit()?
+	pending image := bytes.new()?
+	image.reserve(checked(usize(pager.header.pages) * pager.header.page_size)?)?
+	for i in uint32(0)..pager.header.pages {
+		image.extend(pager.read(i + 1)?)?
+	}
+	return Database.deserialize(move(image))
+}
+
+@private
+func inspect(@borrow_mut b testing.B, @borrow_mut db Database, count usize, name, sql string, expected int64) Result {
+	scoped statement := db.prepare(sql)?
+	scoped label := f"catalog-{count}"?
+	tables := int64.try_from(count)?
+	b.start()?
+	scoped rows := db.query_prepared(statement)?
+	total := (rows.at(0)?).integer(0)?
+	b.report(label, tables, total, name)?
+	assert(total == checked(expected * tables)?)?
+}
+
+@private
+func measure(@borrow_mut b testing.B, count usize) Result {
+	const columns = "SELECT count(*) FROM sqlite_schema s, pragma_table_info(s.name) WHERE s.type='table'"
+	const indexes = "SELECT count(*) FROM sqlite_schema s, pragma_index_list(s.name) WHERE s.type='table'"
+	scoped db := database(count)?
+	inspect(b, db, count, "columns", columns, 3)?
+	inspect(b, db, count, "indexes", indexes, 2)?
+}
+
+@bench
+func catalog(@borrow_mut b testing.B) Result {
+	measure(b, 16)?
+	measure(b, 128)?
+	measure(b, 1024)?
+}

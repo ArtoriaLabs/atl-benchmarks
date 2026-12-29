@@ -220,6 +220,17 @@ per sample. Both checksums matched with and without quotient reuse.
 | Sum base-100 groups | 32.60 | 28.81 |
 | Format into a fixed buffer | 46.33 | 40.38 |
 
+### Scaled decimal values
+
+Run `atl bench -O3 -count 7 -time 55ms -mem common/numeric/scaled_bench.atl`
+from this repository. Windows AMD64 medians over five alternating pairs
+of seven samples on one core. Both versions made zero allocations.
+
+| Operation | Exact-only API | With optional rounding |
+| --- | ---: | ---: |
+| Parse eight mixed-scale prices, ns/value | 82 | 53 |
+| Exact product and quotient, ns/pair | 43 | 39 |
+
 ## Release measurements
 
 The tables below cover ATL v0.0.8 on AMD64. Arrows start at v0.0.7.
@@ -249,6 +260,76 @@ Run in an initialized, unprivileged prefix with `--darling --atl <macOS-toolchai
 The runner builds Go with `GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 -ldflags=-w`
 and runs it with `GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1` to avoid loader
 and preemption problems. Native results use the usual Go settings.
+
+## SQLite and rolling statistics
+
+Windows AMD64, CPU 4, median of seven runs. Run each file with
+`atl bench -verify-ir -O3 -count 7 -mem -time 115ms`. Setup is outside
+the measured region. Allocation totals include temporary storage.
+
+`atl-benchmarks/common/database/sqlite_bench.atl` uses an in-memory
+database. Times are per affected row for inserts, per statement for
+point operations and per output row for the window, correlated lookup
+and recursive queries.
+The baseline used full secondary scans and rebuilt modified trees.
+The correlated baseline predates reuse of table layouts and row storage.
+
+| Work | Baseline ns | Current ns | Current B |
+| --- | ---: | ---: | ---: |
+| 256 prepared inserts in one transaction | 101661 | 20261 | 46160 |
+| 256 inserts in a batch | 1738 | 736 | 928 |
+| Primary lookup, 2048 rows | 3870 | 2725 | 1557 |
+| Secondary lookup, 128 rows | 38719 | 4756 | 3039 |
+| Secondary lookup, 2048 rows | 652156 | 5061 | 3039 |
+| Update, 128 rows | 103019 | 6106 | 7415 |
+| Update, 2048 rows | 1925613 | 6456 | 7415 |
+| Max and median over 63 rows, 2048 rows | — | 566 | 569 |
+| Indexed MAX, 2048 rows | — | 3719 | 2037 |
+| Scanned MAX, 2048 rows | — | 457781 | 523293 |
+| Correlated primary lookup, 2048 rows | 3656 | 2191 | 509 |
+| Recursive sequence, 2048 rows | — | 111 | 86 |
+| Recursive equality join, 128 rows | — | 659 | 437 |
+| Recursive equality join, 2048 rows | — | 579 | 428 |
+
+`atl-benchmarks/common/database/transfer_bench.atl` copies 8,192 rows
+into an empty table using `INSERT INTO destination SELECT * FROM source`.
+Each row has an integer primary key, a text label and an 80-byte blob.
+Medians per row from five alternating pairs of `-count 5` runs.
+
+| Destination | Row inserts ns | Encoded copy ns | Row inserts B | Encoded copy B |
+| --- | ---: | ---: | ---: | ---: |
+| Table only | 4696 | 151 | 16687 | 109 |
+| With label index | 15484 | 262 | 42529 | 132 |
+
+`atl-benchmarks/common/database/catalog_bench.atl` joins the catalog to
+`pragma_table_info` or `pragma_index_list` for every table in a schema.
+Each table has a primary key and a secondary index. Costs are per table.
+
+| Tables | Columns ns | Columns B | Indexes ns | Indexes B |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 6000 | 4076 | 4700 | 2694 |
+| 128 | 3909 | 4725 | 2993 | 3515 |
+| 1024 | 3784 | 4745 | 3020 | 3659 |
+
+`atl-benchmarks/common/statistics/rolling_bench.atl` processes 16,384
+observations into a reusable output. Median includes building the rank
+index. Each column gives ns per observation.
+
+| Trailing rows | Mean | Variance | Maximum | Median |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 17.85 | 47.34 | 24.49 | 229.52 |
+| 4096 | 16.42 | 41.50 | 23.58 | 172.01 |
+
+Run `atl bench -O3 -count 7 -time 55ms -mem atl-benchmarks/common/statistics/median_bench.atl`.
+Median ns per observation for 16,384 values on Windows AMD64, five pairs
+of seven samples each. Sorted input now uses zero temporary bytes.
+Other columns use eight bytes per observation in both versions.
+
+| Input | Sort copy | Select rank |
+| --- | ---: | ---: |
+| Ascending | 3.84 | 1.93 |
+| Permutation | 68.71 | 5.36 |
+| Seven distinct values | 11.79 | 8.43 |
 
 ## Common ATL workloads
 

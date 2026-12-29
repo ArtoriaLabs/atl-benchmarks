@@ -1,0 +1,33 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+import std.testing
+from std.math.statistics import median
+
+@private
+func sample(@borrow_mut b testing.B, values float64[], name string) Result {
+	var total float64
+	for b.loop() {
+		total += median(values)?
+	}
+	count := int64.try_from(values.len)?
+	b.report("median", checked(b.iterations() * count)?, int64.wrap(total.bits()), name)?
+}
+
+@bench
+func median_column(@borrow_mut b testing.B) Result {
+	const size usize = 16384
+	scoped values := List<float64>.new(size)?
+	for i in usize(0)..size {
+		values.append_reserved(float64(i))?
+	}
+	sample(b, values.view(), "ascending")?
+	for i in usize(0)..values.len {
+		values[i] = float64(checked(i * 4051)? % size)
+	}
+	sample(b, values.view(), "permuted")?
+	for i in usize(0)..values.len {
+		values[i] = float64(i % 7)
+	}
+	sample(b, values.view(), "ties")?
+}

@@ -1,0 +1,32 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.database.sqlite3 import Database, Value
+import std.testing
+
+@private
+func copy_rows(@borrow_mut b testing.B, @borrow_mut db Database, count int64, label string) Result {
+	scoped statement := db.prepare("INSERT INTO destination SELECT * FROM source")?
+	db.begin()?
+	b.start()?
+	db.execute_prepared(statement)?
+	b.report("transfer", count, db.changes(), label)?
+	assert(db.changes() == count)?
+	db.rollback()?
+}
+
+@bench
+func transfer(@borrow_mut b testing.B) Result {
+	const count int64 = 8192
+	scoped db := Database.memory()?
+	db.exec_script("CREATE TABLE source(id INTEGER PRIMARY KEY, label TEXT, data BLOB); CREATE TABLE destination(id INTEGER PRIMARY KEY, label TEXT, data BLOB)")?
+	scoped batch := db.batch("INSERT INTO source VALUES(?,?,zeroblob(80))")?
+	for i in int64(0)..count {
+		scoped label := f"group-{i % 53}"?
+		batch.append(Value.Integer(i), Value.Text(label))?
+	}
+	db.execute_many(batch)?
+	copy_rows(b, db, count, "rows")?
+	db.exec_script("CREATE INDEX src ON source(label); CREATE INDEX dst ON destination(label)")?
+	copy_rows(b, db, count, "indexed")?
+}

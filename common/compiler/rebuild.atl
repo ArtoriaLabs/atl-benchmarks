@@ -94,8 +94,8 @@ struct Workload {
 
 @private
 func measure() Result<void, Error> {
-	if arg_count() < 2 || arg_count() > 6 {
-		return_err Error.literal("expected compiler path, repository, optional odd sample count, -O level, -timings and comparison compiler")
+	if arg_count() < 2 || arg_count() > 7 {
+		return_err Error.literal("expected compiler path, repository, optional odd sample count, -O level, -timings and comparison compiler with optional repository")
 	}
 	scoped compiler := Path.argument(0)?
 	scoped root := Path.argument(1)?
@@ -108,8 +108,8 @@ func measure() Result<void, Error> {
 	next := explicit ? int32(4) : int32(3)
 	timings := arg_count() > next && arg(next)? == "-timings"
 	compare := timings ? next + 1 : next
-	if arg_count() > compare + 1 {
-		return_err Error.literal("place optimization and timing flags before the comparison compiler")
+	if arg_count() > compare + 2 {
+		return_err Error.literal("place optimization and timing flags before the comparison compiler and its repository")
 	}
 	scoped source := root.join("src")?
 	scoped scratch := root.join(".local-tmp")?
@@ -120,7 +120,9 @@ func measure() Result<void, Error> {
 	first.warm()?
 	if arg_count() > compare {
 		scoped other := Path.argument(compare)?
-		scoped second := Workload.new(other, source, output, level, timings)?
+		scoped other_root := arg_count() > compare + 1 ? Path.argument(compare + 1)? : root.clone()?
+		scoped other_source := other_root.join("src")?
+		scoped second := Workload.new(other, other_source, output, level, timings)?
 		second.warm()?
 		for i in usize(0)..count {
 			if i % 2 == 0 {

@@ -90,6 +90,50 @@ func measure_index(@borrow_mut b testing.B, count int64) Result {
 	last := values.at(checked(values.len - 1)?)?
 	b.report(label, count, last.integer(0)?, "window")?
 	assert(last.real(1)? == float64(count) - 31.0)?
+	measure_candidates(b, db, label, count, "SELECT max(phone) FROM contacts", "index-max", 1)?
+	measure_candidates(b, db, label, count, "SELECT max(phone) FROM contacts NOT INDEXED", "scan-max", 1)?
+	measure_candidates(b, db, label, count,
+		"SELECT (SELECT y.phone FROM contacts y WHERE y.id=x.id) FROM contacts x", "correlated", count)?
+	measure_traversal(b, db, label, count,
+		"WITH RECURSIVE walk(id) AS (VALUES(1) UNION ALL SELECT id+1 FROM walk) SELECT id FROM walk LIMIT ?", "sequence")?
+	measure_traversal(b, db, label, count,
+		"WITH RECURSIVE walk(n) AS (VALUES(1) UNION ALL SELECT id+1 FROM walk JOIN contacts ON id=n) SELECT n FROM walk LIMIT ?", "chain")?
+}
+
+@private
+func measure_traversal(@borrow_mut b testing.B, @borrow_mut db Database, label string,
+		count int64, sql, kind string) Result {
+	scoped statement := db.prepare(sql)?
+	statement.bind(1, Value.Integer(count))?
+	b.start()?
+	scoped rows := db.query_prepared(statement)?
+	last := rows.at(checked(rows.len - 1)?)?
+	b.report(label, count, last.integer(0)?, kind)?
+	assert(int64.try_from(rows.len)? == count && last.integer(0)? == count)?
+}
+
+@private
+func measure_candidates(@borrow_mut b testing.B, @borrow_mut db Database, label string,
+		count int64, sql, kind string, per_run int64) Result {
+	scoped statement := db.prepare(sql)?
+	repeats := per_run == 1 ? int64(16) : int64(1)
+	var checksum int64
+	b.start()?
+	for _ in int64(0)..repeats {
+		scoped rows := db.query_prepared(statement)?
+		end := rows.at(checked(rows.len - 1)?)?
+		value := end.text(0)?
+		length := int64.try_from(value.len)?
+		checksum = checked(checksum + length)?
+	}
+	b.report(label, checked(repeats * per_run)?, checksum, kind)?
+	scoped result := db.query_prepared(statement)?
+	if per_run == 1 {
+		assert((result.at(0)?).text(0)? == (count == 128 ? "55599" : "555999"))?
+	} else {
+		scoped expected := f"555{count}"?
+		assert((result.at(checked(result.len - 1)?)?).text(0)? == expected)?
+	}
 }
 
 @bench

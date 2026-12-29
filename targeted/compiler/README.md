@@ -12,6 +12,8 @@ Each sample launches a fresh process for `check -all src/stdlib` and another
 for `obj -O2 src/compiler`. The check analyzes all target sources without
 linking unused code. The object build includes native code generation.
 Pass an optimization flag after the sample count to change the object build level.
+Append a second compiler path to alternate two builds. An optional repository
+path after that compiler compares two source trees.
 
 Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 
@@ -37,6 +39,22 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | Inverse AES rounds and IGE (11 runs) | 370.58 ms | 1486.21 ms |
 | UTF-16 and conditional vector reductions (11 runs) | 400.79 ms | 1529.63 ms |
 | Attribute queries, borrowed cursor copies and SQLite record codec (9 runs) | 424.57 ms | 1565.46 ms |
+| SQLite queries, WAL and command batches (9 runs) | 526.85 ms | 1703.28 ms |
+| Incremental B-tree changes (9 runs) | 496.83 ms | 1533.56 ms |
+| Foreign keys and moving window statistics (9 runs) | 526.51 ms | 1545.20 ms |
+| Reusable insert mapping for statement batches (9 runs) | 553.17 ms | 1617.56 ms |
+| Shared owner references, subqueries and recursive joins (9 runs) | 553.50 ms | 1545.72 ms |
+| JSONB, SQL formatting and update joins (11 paired runs) | 542.83 ms | 1512.18 ms |
+| Streaming B-tree builder and vacuum (9 runs) | 550.66 ms | 1502.39 ms |
+| SQLite schema changes and trigger binding (9 runs) | 575.46 ms | 1524.72 ms |
+| Before SQLite statistics and query plans (9 paired runs) | 589.20 ms | 1485.61 ms |
+| With SQLite statistics and query plans (9 paired runs) | 553.99 ms | 1452.40 ms |
+| Before row comparisons and partial index planning (24 pairs) | 609.09 ms | 1613.84 ms |
+| With row comparisons and partial index planning (24 pairs) | 607.70 ms | 1613.72 ms |
+| Before TEMP and ATTACH (24 pairs) | 567.50 ms | 1500.98 ms |
+| With TEMP and ATTACH (24 pairs) | 565.67 ms | 1499.78 ms |
+| Before decimal statistics and rank selection (9 pairs) | 673.60 ms | 1643.56 ms |
+| With decimal statistics and rank selection (9 pairs) | 672.75 ms | 1700.08 ms |
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and
