@@ -115,7 +115,7 @@ def callbacks():
             for i in range(count):
                 signature = 0 if shared else i
                 if not shared or i == 0:
-                    lines.append(f"type Action{i} = func(value int32) int32")
+                    lines.append(f"type Action{i} func(value int32) int32")
                 lines.append(f"""@pure
 func step{i}(value int32) int32 => value ^ {i}
 

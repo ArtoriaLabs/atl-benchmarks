@@ -55,6 +55,42 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | With TEMP and ATTACH (24 pairs) | 565.67 ms | 1499.78 ms |
 | Before decimal statistics and rank selection (9 pairs) | 673.60 ms | 1643.56 ms |
 | With decimal statistics and rank selection (9 pairs) | 672.75 ms | 1700.08 ms |
+| Previous driver on identical sources (7 pairs) | 749.68 ms | 1790.72 ms |
+| Conditional manifests and Git dependencies (7 pairs) | 688.22 ms | 1747.63 ms |
+| Recursive callback types (7 paired runs) | 621.67 ms | 1608.32 ms |
+| Module arguments, indexed attribute catalogs and streaming checksums (7 paired runs) | 610.39 ms | 1558.23 ms |
+| Generic virtual methods and borrowed owner variants (11 identical-source pairs) | 595.69 ms | 1529.94 ms |
+| Optional callbacks and borrowed fixed arrays (24 identical-source pairs) | 669.04 ms | 1721.78 ms |
+| Independent file handles and mapped WAL writes (9 paired runs) | 651.77 ms | 1679.91 ms |
+| Before optional field narrowing (9 identical-source pairs) | 591.94 ms | 1497.11 ms |
+| With optional field narrowing (9 identical-source pairs) | 591.88 ms | 1498.25 ms |
+| Before indexed queue insertion (9 pairs) | 625.56 ms | 1556.47 ms |
+| With indexed queue insertion (9 pairs) | 598.55 ms | 1516.19 ms |
+| Before oneof defaults and optional patterns (9 identical-source pairs) | 632.73 ms | 1555.81 ms |
+| With oneof defaults and optional patterns (9 identical-source pairs) | 633.68 ms | 1558.95 ms |
+| Before view contracts and assertion proofs (9 identical-source pairs) | 611.37 ms | 1557.46 ms |
+| With view contracts and assertion proofs (9 identical-source pairs) | 603.20 ms | 1511.24 ms |
+| Before implicit calls and optional slice borrows (15 identical-source pairs) | 660.15 ms | 1736.97 ms |
+| With implicit calls and optional slice borrows (15 identical-source pairs) | 683.37 ms | 1672.21 ms |
+| Before tracking stored optional views (13 identical-source pairs) | 616.62 ms | 1583.99 ms |
+| With backing loans for stored optional views (13 identical-source pairs) | 625.49 ms | 1570.42 ms |
+| Before retaining virtual effect declarations (11 identical-source pairs) | 594.81 ms | 1509.23 ms |
+| With virtual effect declarations (11 identical-source pairs) | 595.03 ms | 1505.90 ms |
+| Before method contract scopes (11 identical-source pairs) | 599.85 ms | 1545.05 ms |
+| With method and receiver bindings in contracts (11 identical-source pairs) | 595.23 ms | 1541.17 ms |
+| Before constant type tests and generic metadata (15 identical-source pairs) | 599.41 ms | 1530.92 ms |
+| With constant type tests and generic metadata (15 identical-source pairs) | 600.36 ms | 1516.29 ms |
+| Before managed field swaps (15 alternating pairs) | 702.33 ms | 1727.43 ms |
+| With managed field swaps (same sources, 15 alternating pairs) | 690.53 ms | 1714.30 ms |
+| Before optional owner projection (15 alternating pairs) | 625.31 ms | 1577.59 ms |
+| With optional owner projection (same sources, 15 alternating pairs) | 624.82 ms | 1555.75 ms |
+| Before import path collision checks (11 alternating pairs) | 596.93 ms | 1560.94 ms |
+| With on-demand file and folder checks (same sources) | 603.52 ms | 1565.75 ms |
+| Before general partition bounds (11 alternating pairs) | 627.24 ms | 1624.56 ms |
+| With division and pivot bounds (same sources) | 632.01 ms | 1617.89 ms |
+
+The baseline for the file handle and WAL measurements was 666.95 ms
+and 1685.12 ms on the same compiler sources.
 
 Pass another compiler path after `-timings` to alternate the order of two
 builds on identical sources. On `1ebe794f`, 11 paired samples before and
@@ -73,6 +109,37 @@ sources measured 353.09 → 350.35 ms and 1082 → 1073 million CPU cycles.
 The first seven runs with IGE measured 567.29 and 1822.92 ms. With the
 same compiler binary, 19 alternating library checks showed a median
 paired change of +0.35% in CPU cycles and −0.03% in analysis time.
+
+### Native stack analysis
+
+Add `-stack` after `-timings` in the rebuild command to measure
+`stack-report -O2 -all src/stdlib` and `stack-report -O2 src/compiler`.
+Both emit machine code and write the report. The stack timer measures
+graph collection, solving and verification. Collecting argument facts
+is part of lowering.
+
+Windows AMD64, CPU 4, seven alternating pairs after warmup. Median
+report time and stack phase in milliseconds on identical sources.
+
+| Proof | Stdlib report | Stack phase | Compiler report | Stack phase |
+| --- | ---: | ---: | ---: | ---: |
+| Halves | 1309.16 | 4.73 | 1695.35 | 7.61 |
+| General division and pivots | 1365.98 | 5.44 | 1786.41 | 7.38 |
+
+### Windows stack probes
+
+Run `atl run -O3 common/stack/windows.atl` from the benchmark root.
+Each column uses a fresh worker. Numbers are committed bytes at 4 KiB
+resolution, including native and ATL frames. The main thread includes
+argument parsing, temp files and command setup. These observations inform
+trusted FFI contracts and cannot prove a vendor-wide maximum.
+
+Windows AMD64, 16 fresh processes per mode. Debug and O3 had the same
+peaks. An idle worker used 8 KiB and a 128 KiB calibration frame reached
+132 KiB. Resolver and certificate workloads reached 24 KiB, process
+creation 20 KiB, file mapping, random and sockets 12 KiB. Replacing the
+fixed UTF-16 program path buffer with a short buffer and retries reduced
+the main peak from 72 to 16 KiB.
 
 ## Global initializer order
 

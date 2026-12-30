@@ -1,0 +1,224 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+#platform OS_WINDOWS
+
+import std.raw
+import std.thread
+import std.os.windows.affinity
+import std.os.windows.clock
+import std.os.windows.console
+import std.os.windows.directory
+import std.os.windows.files as disk
+import std.os.windows.paths
+import std.os.windows.process
+import std.os.windows.random
+import std.os.windows.trust
+import std.net.transport.system_lookup
+import std.net.transport.platform.windows as sockets
+from std.contracts import stack_limit
+from std.crypto.x509.anchors import Anchor
+from std.errors import CommonError
+from std.fs.file import File, OpenMode, LockMode, MapMode
+from std.fs.path import Path
+from std.memory.layout import size_of
+from std.net.transport.abi import Peer
+from std.net.transport.channel import Deadline
+from std.os.arguments import arg_count
+from std.os.process import Command
+
+// Windows commits stack pages on demand. Query state without touching
+// the guard or depending on the layout of the thread environment block.
+// https://learn.microsoft.com/windows/win32/procthread/thread-stack-size
+// https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-virtualquery
+// MEMORY_BASIC_INFORMATION for a 64-bit Windows host.
+struct Region {
+	var region_start, allocation usize
+	var permission uint32
+	var partition, padding uint16
+	var extent usize
+	var state, flags, kind uint32
+}
+
+@stack_limit(65536)
+@thread_safe @no_heap @extern(kernel32)
+func VirtualQuery(address usize, @borrow_mut info Region, size usize) usize
+
+@stack_limit(65536)
+@thread_safe @no_heap @extern(kernel32)
+func GetCurrentThreadStackLimits(@borrow_mut low, high usize)
+
+// The first unguarded committed page bounds the deepest observed touch
+// from above. Include the OS entry, ATL wrapper and the query itself.
+@thread_safe @no_heap
+func committed() Result<usize> {
+	var low, high usize
+	unsafe {
+		GetCurrentThreadStackLimits(low, high)
+		for low < high {
+			var region Region
+			if VirtualQuery(low, region, size_of<Region>()) != size_of<Region>() || region.extent == 0 {
+				return_err CommonError.InvalidValue
+			}
+			if region.state == 0x1000 && (region.flags & 0x100) == 0 {
+				return high - low
+			}
+			low = checked(low + region.extent)?
+		}
+	}
+	return_err CommonError.InvalidValue
+}
+
+@thread_safe @no_heap
+func calibrate() Result {
+	var space byte[131072]
+	unsafe {
+		start := raw.address(space)
+		for page in usize(0)..32 {
+			raw.volatile_store<byte>(checked(start + page * 4096)?, 1)
+		}
+	}
+}
+
+oneof Work {
+	Idle, Calibration, Clocks, Console, Heap, Directory,
+	Random, Resolver, Roots, Socket, Thread
+}
+
+@thread_safe
+func measure(work Work) Result<usize> {
+	switch work {
+		case .Idle:
+		case .Calibration:
+			calibrate()?
+		case .Clocks:
+			_ = clock.monotonic_ns()
+			_ = clock.unix_ns()
+			clock.sleep_ns(1)?
+		case .Console:
+			unsafe {
+				handle := console.GetStdHandle(-11)
+				var mode, written uint32
+				_ = console.GetConsoleMode(handle, mode)
+				_ = console.WriteConsoleW(handle, 0, 0, written, 0)
+			}
+		case .Heap:
+			scoped buffer := bytes.new(8)?
+			buffer.reserve(200000)?
+		case .Directory:
+			scoped path := paths.absolute(".")?
+			_ = paths.is_dir(path)?
+			scoped names := List<@owned string>.new()?
+			directory.collect(path, false, names)?
+		case .Random:
+			var data byte[128]
+			random.fill(data[..])?
+		case .Resolver:
+			if !sockets.start() {
+				return_err CommonError.InvalidValue
+			}
+			defer sockets.finish()
+			scoped peers := List<Peer>.new()?
+			system_lookup.resolve("localhost", 80, false, Deadline.after(10000000000), peers)?
+		case .Socket:
+			if !sockets.start() {
+				return_err CommonError.InvalidValue
+			}
+			handle := sockets.open_socket(2, false)
+			if handle == -1 {
+				sockets.finish()
+				return_err CommonError.IO
+			}
+			sockets.close_socket(handle)
+			sockets.finish()
+		case .Thread:
+			_ = affinity.available()
+			pending job := thread.start(ping, uint32(9))?
+			_ = thread.join(move(job))?
+		case .Roots:
+			scoped entries := List<@owned Anchor>.new()?
+			trust.load(entries)?
+	}
+	return committed()
+}
+
+@thread_safe
+func file_io(@borrow path string) Result<usize> {
+	scoped file := File.open(Path(path), OpenMode.read_write)?
+	var data byte[4096]
+	file.write_at(0, data[..])?
+	file.read_exact_at(0, data[..])?
+	file.lock(0, 1, LockMode.exclusive)?
+	file.unlock(0, 1)?
+	file.sync()?
+	unsafe {
+		scoped mapping := file.map_shared(4096, MapMode.read_write)?
+		mapping.close()?
+	}
+	file.close()?
+	return committed()
+}
+
+@pure
+func ping(n uint32) Result<uint32> => n ^ 1
+
+func file_stack(path string) Result<usize> {
+	pending io := thread.start_read(file_io, path)?
+	return thread.join(move(io))
+}
+
+@thread_safe
+func child(@borrow command string) Result<usize> {
+	if process.run_command(command)? != 0 {
+		return_err CommonError.IO
+	}
+	return committed()
+}
+
+func process_stack(command string) Result<usize> {
+	pending job := thread.start_read(child, command)?
+	return thread.join(move(job))
+}
+
+func run() Result {
+	jobs := Work[11]{
+		Work.Idle, Work.Calibration, Work.Clocks, Work.Console, Work.Heap, Work.Directory,
+		Work.Random, Work.Resolver, Work.Roots, Work.Socket, Work.Thread,
+	}
+	for work in jobs {
+		print(work.variant_name())
+		for i in 0..4 {
+			pending job := thread.start(measure, work)?
+			print(" ", thread.join(move(job))?)
+		}
+		println()
+	}
+	scoped program := paths.program_path()?
+	scoped launch := Command.new(Path(program))?
+	launch.arg("--child")?
+	println("child", process_stack(launch.command_line())?)
+	scoped path := paths.temp_file()?
+	switch file_stack(path) {
+		case .Success(used):
+			disk.remove(path)?
+			println("file_io", used)
+		case .Err(e):
+			println(e)
+			disk.remove(path)?
+			return_err CommonError.IO
+	}
+	println("main", committed()?)
+}
+
+func main() int32 {
+	if arg_count() != 0 {
+		return 0
+	}
+	switch run() {
+		case .Success:
+			return 0
+		case .Err(e):
+			println(e)
+			return 1
+	}
+}
