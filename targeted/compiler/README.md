@@ -110,6 +110,15 @@ The first seven runs with IGE measured 567.29 and 1822.92 ms. With the
 same compiler binary, 19 alternating library checks showed a median
 paired change of +0.35% in CPU cycles and −0.03% in analysis time.
 
+### Computed type aliases
+
+Windows AMD64, CPU 4, thirteen alternating pairs on identical sources.
+With constant expressions enabled in `smallest_typeof`, the median
+library check moved from 965.03 to 975.93 ms and the compiler object
+build from 1912.53 to 1901.20 ms. Parsing took 153.49 → 151.41 ms and
+217.01 → 214.96 ms respectively. A shorter run showed larger differences
+in the opposite direction. These results show no consistent speed change.
+
 ### Native stack analysis
 
 Add `-stack` after `-timings` in the rebuild command to measure
@@ -125,6 +134,23 @@ report time and stack phase in milliseconds on identical sources.
 | --- | ---: | ---: | ---: | ---: |
 | Halves | 1309.16 | 4.73 | 1695.35 | 7.61 |
 | General division and pivots | 1365.98 | 5.44 | 1786.41 | 7.38 |
+| Before combining independent recursion bounds | 1393.57 | 8.74 | 1986.61 | 12.31 |
+| With independent bounds | 1372.45 | 9.08 | 1998.15 | 12.43 |
+
+For the last pair the normal library check and compiler object build
+measured 1027.08 → 1001.62 ms and 1849.37 → 1879.54 ms. The object
+build spent 12.19 → 12.14 ms in stack analysis. The largest shift was
+in lowering, including 19 ms in the middle end.
+
+Use `-check` in place of `-stack` to run `check -all src/stdlib` and
+`check src/compiler`. Both default to `-O1`. Windows AMD64, CPU 4, seven
+alternating pairs on identical sources after warmup. Both compilers
+enforce native stack bounds. Times include process startup.
+
+| Source checking | Stdlib | Compiler |
+| --- | ---: | ---: |
+| Separate semantic and physical passes | 1423.83 ms | 1754.60 ms |
+| Reuse verified bodies and check remaining declarations | 955.77 ms | 1259.84 ms |
 
 ### Windows stack probes
 

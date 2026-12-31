@@ -347,6 +347,15 @@ rows give ns/record over five batches of 200,000 variable-length records.
 | SHA-256 stream | 2,272.66 → 1,871.07 | 88,037.32 → 88,871.11 |
 | BLAKE3 stream | 3,937.75 → 3,600.99 | 6,302.61 → 6,117.14 |
 
+Object allocation after the typed heap changes. Median ns/op over 35
+alternating pairs after warmup, one CPU, `-O3`, one million objects per
+sample in `common/runtime/allocation_bench.atl`.
+
+| Path | Windows AMD64 | Linux AMD64 VM |
+| --- | ---: | ---: |
+| Heap | 7.46 → 7.12 | 57.01 → 50.92 |
+| Arena control | 2.21 → 2.15 | 6.83 → 6.70 |
+
 ### Particle storage
 
 `atl bench -O3 -count 21 -raw common/collections/layout_bench.atl`

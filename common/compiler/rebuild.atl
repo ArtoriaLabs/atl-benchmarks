@@ -37,23 +37,37 @@ func record(@borrow_mut samples List<int64>, duration int64) Result {
 }
 
 @private
+enum Task: byte {
+	@default build, check, report
+
+	@pure
+	func command() string => switch this {
+		.build => "obj",
+		.check => "check",
+		.report => "stack-report",
+	}
+}
+
+@private
 struct Workload {
 	var library, native Command
 	var checks, builds List<int64>
 
-	func new(compiler, source, output Path, level string, timings, stack bool) {
+	func new(compiler, source, output Path, level string, timings bool, task Task) {
 		pending this.library = Command.new(compiler)?
 		pending this.native = Command.new(compiler)?
 		pending this.checks = List<int64>.new()?
 		pending this.builds = List<int64>.new()?
-		this.library.arg(stack ? "stack-report" : "check")?
+		this.library.arg(task == Task.report ? "stack-report" : "check")?
 		this.library.arg("-all")?
-		if stack {
+		if task != Task.build {
 			this.library.arg(level)?
+		}
+		if task == Task.report {
 			this.library.arg("-o")?
 			this.library.path(output)?
 		}
-		this.native.arg(stack ? "stack-report" : "obj")?
+		this.native.arg(task.command())?
 		this.native.arg(level)?
 		if timings {
 			this.library.arg("-timings")?
@@ -62,8 +76,10 @@ struct Workload {
 		scoped stdlib := source.join("stdlib")?
 		scoped frontend := source.join("compiler")?
 		this.library.path(stdlib)?
-		this.native.arg("-o")?
-		this.native.path(output)?
+		if task != Task.check {
+			this.native.arg("-o")?
+			this.native.path(output)?
+		}
 		this.native.path(frontend)?
 	}
 
@@ -100,7 +116,7 @@ struct Workload {
 @private
 func measure() Result<void, Error> {
 	if arg_count() < 2 || arg_count() > 8 {
-		return_err Error.literal("expected compiler path, repository, optional odd sample count, -O level, -timings, -stack and comparison compiler with optional repository")
+		return_err Error.literal("expected compiler path, repository, optional odd sample count, -O level, -timings, -stack or -check and comparison compiler with optional repository")
 	}
 	scoped compiler := Path.argument(0)?
 	scoped root := Path.argument(1)?
@@ -109,12 +125,20 @@ func measure() Result<void, Error> {
 		return_err Error.literal("use a positive odd sample count")
 	}
 	explicit := arg_count() > 3 && (arg(3)?).starts_with("-O")
-	level := explicit ? arg(3)? : "-O2"
 	next := explicit ? int32(4) : int32(3)
 	timings := arg_count() > next && arg(next)? == "-timings"
 	options := timings ? next + 1 : next
-	stack := arg_count() > options && arg(options)? == "-stack"
-	compare := stack ? options + 1 : options
+	var task Task
+	if arg_count() > options {
+		task = switch arg(options)? {
+			"-check" => Task.check,
+			"-stack" => Task.report,
+			_ => Task.build,
+		}
+	}
+	default_level := task == Task.check ? "-O1" : "-O2"
+	level := explicit ? arg(3)? : default_level
+	compare := task == Task.build ? options : options + 1
 	if arg_count() > compare + 2 {
 		return_err Error.literal("place benchmark flags before the comparison compiler and its repository")
 	}
@@ -123,13 +147,13 @@ func measure() Result<void, Error> {
 	scratch.make_dirs()?
 	scoped output := scratch.temporary()?
 	defer output.discard()
-	scoped first := Workload.new(compiler, source, output, level, timings, stack)?
+	scoped first := Workload.new(compiler, source, output, level, timings, task)?
 	first.warm()?
 	if arg_count() > compare {
 		scoped other := Path.argument(compare)?
 		scoped other_root := arg_count() > compare + 1 ? Path.argument(compare + 1)? : root.clone()?
 		scoped other_source := other_root.join("src")?
-		scoped second := Workload.new(other, other_source, output, level, timings, stack)?
+		scoped second := Workload.new(other, other_source, output, level, timings, task)?
 		second.warm()?
 		for i in usize(0)..count {
 			if i % 2 == 0 {
