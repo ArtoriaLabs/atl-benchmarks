@@ -1,0 +1,122 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+// Generate one input per case. Run check and obj on the files separately
+// so -timings includes neither input generation nor a benchmark harness.
+from std.fs.path import Path
+from std.os.arguments import arg_count
+from std.text import StringBuilder
+
+enum Shape {
+	@default left, balanced, right
+}
+
+@private
+func chain(@borrow_mut code StringBuilder, shape Shape, width usize, disjunction bool) Result {
+	for i in usize(0)..width {
+		if i != 0 {
+			code.append_text(disjunction ? " || " : " && ")?
+		}
+		if shape == Shape.right && i > 0 {
+			code.append_text("(")?
+		}
+		if shape == Shape.balanced {
+			span := width
+			for span > 1 {
+				if i % span == 0 {
+					code.append_text("(")?
+				}
+				span = span / 2
+			}
+		}
+		code.append_text(f"flags[{i}]"?)?
+		if shape == Shape.balanced {
+			span := width
+			for span > 1 {
+				if (i + 1) % span == 0 {
+					code.append_text(")")?
+				}
+				span = span / 2
+			}
+		}
+	}
+	if shape == Shape.right {
+		for _ in usize(1)..width {
+			code.append_text(")")?
+		}
+	}
+}
+
+@private
+func conditions(root Path, shape Shape, label string, width usize) Result {
+	scoped code := StringBuilder.new()?
+	code.append_text("@pure\nfunc matches(@borrow flags bool[128]) int32 {\n\tvar score int32\n")?
+	// The same number of loads at every width. Alternate && and ||.
+	for i in usize(0)..checked(4096 / width)? {
+		code.append_text("\tif ")?
+		chain(code, shape, width, (i & 1) != 0)?
+		code.append_text(" {\n\t\tscore = score ^ 1\n\t}\n")?
+	}
+	code.append_text("\treturn score\n}\n\n@pure\nfunc main() int32 {\n\tvar bits bool[128]\n\treturn matches(bits)\n}\n")?
+	scoped file := f"{label}_{width}.atl"?
+	return (checked(root / file)?).write_text(code.text())
+}
+
+@private
+func checkpoints(root Path, count, changed usize) Result {
+	scoped code := StringBuilder.new()?
+	code.append_text("@pure\nfunc sum(mask int32) int32 {\n")?
+	for i in usize(0)..count {
+		code.append_text(f"\tv{i} := mask ^ {i}\n"?)?
+	}
+	for i in usize(0)..128 {
+		code.append_text(f"\tif mask != {i} {{\n"?)?
+		if changed == 0 {
+			code.append_text("\t\t_ = v0 ^ mask\n")?
+		}
+		for j in usize(0)..changed {
+			at := checked((i + j) % count)?
+			code.append_text(f"\t\tv{at} = v{at} ^ {i}\n"?)?
+		}
+		code.append_text("\t}\n")?
+	}
+	code.append_text("\tvar total int32\n")?
+	for i in usize(0)..count {
+		code.append_text(f"\ttotal = total ^ v{i}\n"?)?
+	}
+	code.append_text("\treturn total\n}\n\n@pure\nfunc main() int32 => sum(42)\n")?
+	scoped file := f"locals_{count}_{changed}.atl"?
+	return (checked(root / file)?).write_text(code.text())
+}
+
+func generate() Result<void, Error> {
+	if arg_count() != 1 {
+		return_err Error.literal("expected an output directory")
+	}
+	scoped root := Path.argument(0)?
+	root.make_dirs()?
+	widths := usize[5]{8, 16, 32, 64, 128}
+	for width in widths {
+		conditions(root, Shape.left, "left", width)?
+		conditions(root, Shape.balanced, "balanced", width)?
+		conditions(root, Shape.right, "right", width)?
+	}
+	counts := usize[5]{16, 64, 256, 1024, 4096}
+	changes := usize[3]{0, 1, 16}
+	for count in counts {
+		for changed in changes {
+			checkpoints(root, count, changed)?
+		}
+	}
+}
+
+func main() int32 {
+	switch generate() {
+		case .Success:
+			return 0
+		case .Err(error):
+			eprintln(error)
+			error.destroy()
+			return 1
+	}
+}

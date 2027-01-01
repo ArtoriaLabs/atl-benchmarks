@@ -88,6 +88,11 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | With on-demand file and folder checks (same sources) | 603.52 ms | 1565.75 ms |
 | Before general partition bounds (11 alternating pairs) | 627.24 ms | 1624.56 ms |
 | With division and pivot bounds (same sources) | 632.01 ms | 1617.89 ms |
+| Before dead loop deletion (7 identical-source pairs) | 963.31 ms | 1918.22 ms |
+| With dead loop deletion (same sources) | 990.79 ms | 1940.39 ms |
+
+At `-O1`, seven separate pairs measured 1309.88 → 1291.63 ms for the
+compiler object. The fast path spent 8.50 ms building SSA for 191 functions.
 
 The baseline for the file handle and WAL measurements was 666.95 ms
 and 1685.12 ms on the same compiler sources.
@@ -109,6 +114,99 @@ sources measured 353.09 → 350.35 ms and 1082 → 1073 million CPU cycles.
 The first seven runs with IGE measured 567.29 and 1822.92 ms. With the
 same compiler binary, 19 alternating library checks showed a median
 paired change of +0.35% in CPU cycles and −0.03% in analysis time.
+
+### Storage in compiler builds
+
+Run `atl bench -O2 -verify-ir -raw -count 3 atl-benchmarks/common/compiler/storage_bench.atl`.
+Windows AMD64, CPU 4, six interleaved batches per compiler. Medians in ms.
+
+| Workload | Before | Bulk record clears | Also coalesce private record copies |
+|---|---:|---:|---:|
+| Reset and refill 10,000 tables | 149.99 | 16.19 | 16.27 |
+| Enqueue and read 1,048,576 records | 33.60 | 32.44 | 11.05 |
+
+All three returned checksums 49995000 and 4428136448. On identical
+compiler sources the second change eliminated 1,825 record copies.
+In nine alternating pairs, the median paired difference was −8.10% for
+the compiler object build (7 of 9 faster) and −0.76% for the library
+check (6 of 9 faster). The latter was within run-to-run variation.
+
+### Conditional flow
+
+Generate the inputs once, then compile individual files. `-timings` reports
+analysis and lowering together. Both commands use fresh compiler processes.
+
+```powershell
+atl run -O2 atl-benchmarks/common/compiler/flow.atl -- .local-tmp/flow
+atl check -timings .local-tmp/flow/left_128.atl
+atl obj -O2 -timings -o .local-tmp/flow.o .local-tmp/flow/locals_4096_1.atl
+```
+
+Windows AMD64, CPU 4, medians in ms. Each condition file has 4,096 dynamic
+operands, alternating conjunctions and disjunctions. Seven alternating
+pairs before and after incremental refinement and first-write snapshots.
+
+| Grouping, width 128 | Leaf visits | Check | Object |
+|---|---:|---:|---:|
+| Left | 264,224 → 8,192 | 12.65 → 5.15 | 21.04 → 12.81 |
+| Balanced | 18,464 → 8,192 | 5.33 → 5.21 | 12.99 → 12.91 |
+| Right | 8,192 → 8,192 | 5.26 → 5.12 | 14.20 → 13.54 |
+
+All shapes now visit 8,192 leaves at each width from 8 to 128. At
+width 8, check times were 6.7–7.2 ms with either implementation.
+
+A separate three-pair comparison isolates first-write snapshots. Each
+case has 128 branches. The 4,096-local cases also have a parameter
+narrowed by every condition. Each saved record occupies 288 bytes.
+
+| Locals, assignments per arm | Saved records | Check | Object |
+|---|---:|---:|---:|
+| 16, 16 | 4,352 → 4,352 | 6.43 → 6.46 | 11.26 → 10.58 |
+| 4,096, 0 | 1,048,832 → 256 | 63.60 → 25.50 | 74.82 → 36.04 |
+| 4,096, 1 | 1,048,832 → 512 | 58.68 → 24.37 | 71.56 → 43.81 |
+| 4,096, 16 | 1,048,832 → 4,352 | 182.39 → 114.13 | 180.08 → 110.64 |
+
+Six alternating rebuild pairs on the same inputs measured a median
+paired change of −3.35% for the library check and +0.28% for the
+compiler object build. The latter was within run-to-run variation.
+
+Retiring temporary operands before invalidating a write reduced the
+4,096-local, 16-write case further. In seven new alternating pairs on
+identical sources, analysis took 81.28 → 25.55 ms for check and
+96.20 → 40.00 ms for object. With no writes the medians changed by
+less than 1 ms.
+
+### Control flow and ARM64 output
+
+```powershell
+atl bench -O2 -verify-ir -raw -count 3 atl-benchmarks/common/compiler/graph_bench.atl
+```
+
+Median of nine Windows AMD64 samples in ms for 20,000 graph builds.
+The same 32 labels and 61 edges are placed early or late in a program.
+
+| First label | Global indexing | Function-local indexing |
+|---|---:|---:|
+| 1 | 18.16 | 16.92 |
+| 400,001 | 25.08 | 16.84 |
+
+Separate Linux ARM64 compiler builds at `-O2 -verify-ir`, identical
+sources within each comparison. Fixed-width transfers reduced generic
+move calls from 3,252 to 186 and generic zero calls from 1,033 to
+108. Code size fell by 12,636 bytes. Folding zero branches added
+35,245 `CBZ`/`CBNZ` instructions and saved 145,440 bytes.
+
+| ARM64 selection | Code bytes | Change |
+|---|---:|---:|
+| Across argument and result transfers | 3,524,220 → 3,374,276 | −4.25% |
+| Across simple loads and stores | 3,376,292 → 3,101,736 | −8.13% |
+| Fused multiply and unused flags | 3,103,864 → 3,064,108 | −1.28% |
+
+The first comparison eliminated 37,445 full-width moves. The second
+preserved memory order and reduced adjacent load and unsigned extension
+pairs from 1,359 to 45. The third added 4,098 fused operations and reduced
+flag-setting adds and subtracts from 19,018 to 1,811. Each row measures
+its own compiler revision.
 
 ### Computed type aliases
 

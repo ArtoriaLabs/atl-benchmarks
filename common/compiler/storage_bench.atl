@@ -1,0 +1,57 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.collections.map import Map
+from std.testing import B
+
+// One large body followed by many small ones. Reuse its allocation
+// to separate the cost of clearing old slots from table growth.
+@bench
+func table_reset(@borrow_mut b B) Result {
+	scoped table := Map<int64, int64>.new(10000)?
+	for i in int64(0)..10000 {
+		table.set(i, i)?
+	}
+	var sum int64
+	b.start()?
+	for i in int64(0)..10000 {
+		table.clear()
+		table.set(i, i)?
+		table.set(i + 1, i)?
+		table.set(i + 2, i)?
+		value := table[i]?
+		sum = checked(sum + value)?
+		assert(table.len == 3 && table.find(i - 1)? == null)?
+	}
+	b.report("storage", 10000, sum, "reset")?
+}
+
+// Model an inline builder passing a large record through several
+// layers. Include both the first and last words in the checksum.
+struct Entry {
+	var index, left, right, start, end, bits uint64
+	var offset, length, next, region, flags uint64
+}
+
+@inline
+func publish(@borrow_mut rows List<Entry>, item Entry) Result => rows.append(item)
+
+@bench
+func record_queue(@borrow_mut b B) Result {
+	const count = 4096
+	const passes = 256
+	scoped rows := List<Entry>.new(count)?
+	var total uint64
+	b.start()?
+	for turn in uint64(0)..passes {
+		rows.clear()
+		for i in uint64(0)..count {
+			entry := Entry{index: i, left: turn, flags: (i ^ turn) | 1}
+			publish(rows, entry)?
+		}
+		for @borrow row in rows {
+			total = checked(total + row.index + row.left + row.flags)?
+		}
+	}
+	b.report("storage", count * passes, int64.try_from(total)?, "enqueue")?
+}

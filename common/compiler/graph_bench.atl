@@ -1,0 +1,43 @@
+// Artoria (ATL) - Copyright (c) 2026 ArtoriaLabs
+// SPDX-License-Identifier: MIT
+
+from std.codegen.flow import FlowGraph
+from std.codegen.program import Function, Program
+from std.codegen.steps import Cond, Operation, Step
+from std.testing import B
+
+// Rebuild a function with two exits, backward edges and many forward
+// branches. Its label numbers either start at one or follow other code.
+@private
+func rebuild(@borrow_mut b B, first int64, workload string) Result {
+	scoped graph := FlowGraph.new()?
+	scoped program := Program.new()?
+	program.labels = checked(first + 31)?
+	for i in int64(0)..32 {
+		program.steps.append(Step{op: Operation.label, value: checked(first + i)?})?
+		if i == 31 || i == 30 {
+			program.steps.append(Step{op: Operation.ret})?
+		} else {
+			target := i == 28 ? first : program.labels
+			program.steps.append(Step{op: Operation.branch, cc: Cond.equal, value: target})?
+		}
+	}
+	fn := Function{end: program.steps.len}
+	graph.build(program, fn, separate_entry: true)?
+	assert(graph.backward && graph.order.len == 33 && graph.edges.len == 61)?
+	var sum int64
+	b.start()?
+	for i in 0..20000 {
+		graph.build(program, fn, separate_entry: true)?
+		next := graph.order.at(2)?
+		target := graph.edges.at(59)?
+		sum = checked(sum + next + target)?
+	}
+	b.report("compiler", 20000, sum, workload)?
+}
+
+@bench
+func early_labels(@borrow_mut b B) Result => rebuild(b, 1, "early")
+
+@bench
+func late_labels(@borrow_mut b B) Result => rebuild(b, 400001, "late")
