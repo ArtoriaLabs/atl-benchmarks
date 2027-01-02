@@ -81,6 +81,11 @@ struct Workload {
 			this.native.path(output)?
 		}
 		this.native.path(frontend)?
+		if task == Task.build {
+			// Compare the selected source tree even when a compiler has a
+			// different copy of the standard library next to its executable.
+			this.native.path(stdlib)?
+		}
 	}
 
 	@no_heap

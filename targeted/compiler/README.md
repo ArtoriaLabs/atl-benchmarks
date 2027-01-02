@@ -90,6 +90,8 @@ Windows AMD64, CPU 4, seven samples after warmup, median wall time.
 | With division and pivot bounds (same sources) | 632.01 ms | 1617.89 ms |
 | Before dead loop deletion (7 identical-source pairs) | 963.31 ms | 1918.22 ms |
 | With dead loop deletion (same sources) | 990.79 ms | 1940.39 ms |
+| Before field and scaling proofs for recursion (6 pairs on `d1c7f759`) | 973.18 ms | 2038.88 ms |
+| With those proofs and raw pointer invalidation (same sources) | 956.37 ms | 1926.16 ms |
 
 At `-O1`, seven separate pairs measured 1309.88 → 1291.63 ms for the
 compiler object. The fast path spent 8.50 ms building SSA for 191 functions.
